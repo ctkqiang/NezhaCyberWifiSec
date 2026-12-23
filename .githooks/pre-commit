@@ -1,0 +1,307 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# NezhaCyberWifiSec Git Hook: pre-commit
+# 作用：提交前全维度代码质量、纯 C 架构纪律、安全敏感信息与构建回归门禁
+# 检查项目（共 10 项）：
+#   [1]  严禁 .cpp / .cxx / .hpp 文件（强制纯 C 纪律）
+#   [2]  严禁提交编译产物、固件镜像与系统垃圾文件
+#   [3]  单文件体积上限门禁（默认 <= 1 MB）
+#   [4]  Git 合并冲突残留标记扫描
+#   [5]  敏感信息、私钥与硬编码 Wi-Fi 密码拦截
+#   [6]  文本 UTF-8 编码、LF 行尾、尾随空格与末尾换行校验
+#   [7]  C 源码安全规范检查（头文件保护宏、高危不安全函数、禁止提交标记）
+#   [8]  Shell 脚本与 .githooks 语法与可执行权限检查
+#   [9]  宿主机纯 C11 自动化编译与测试回归门禁（零警告验证）
+#   [10] 微粒度提交规模守护提醒（鼓励每次仅提交一项微小变更）
+# ==============================================================================
+
+set -euo pipefail
+
+MAX_FILE_SIZE_BYTES="${NEZHA_MAX_FILE_SIZE:-1048576}"   # 1 MB
+MAX_TINY_FILES="${NEZHA_MAX_TINY_FILES:-8}"             # 微粒度提醒阈值：文件数
+MAX_TINY_LINES="${NEZHA_MAX_TINY_LINES:-350}"           # 微粒度提醒阈值：新增行数
+ALLOW_CC="${NEZHA_ALLOW_CC:-0}"                         # 默认纯 C 架构禁止 .cc
+SKIP_HOST_TEST="${NEZHA_SKIP_HOST_TEST:-0}"             # 允许在极特殊环境下跳过宿主机测试
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+# 收集暂存区中新增、复制、修改、重命名的文件（排除已删除文件）
+STAGED_FILES=()
+while IFS= read -r -d '' file; do
+    STAGED_FILES+=("$file")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if [ "${#STAGED_FILES[@]}" -eq 0 ]; then
+    echo "【预提交检查】暂存区无新增或修改文件，跳过代码内容检查。"
+    exit 0
+fi
+
+ERRORS=0
+WARNINGS=0
+
+report_error() {
+    echo "  [阻断] $1" >&2
+    ERRORS=$((ERRORS + 1))
+}
+
+report_warn() {
+    echo "  [提示] $1"
+    WARNINGS=$((WARNINGS + 1))
+}
+
+is_text_file() {
+    local f="$1"
+    # 利用 git 的二进制识别逻辑判断文件是否为文本
+    if git diff --cached --numstat -- "$f" | awk '{print $1}' | grep -qx '-'; then
+        return 1
+    fi
+    return 0
+}
+
+echo "================ 哪吒无线安全 pre-commit 质量门禁 ================"
+
+# ------------------------------------------------------------------------------
+# [1] 严禁 .cpp / .cxx / .hpp 文件（纯 C 纪律）
+# ------------------------------------------------------------------------------
+echo "[1/10] 检查源码后缀与纯 C 架构规范..."
+for f in "${STAGED_FILES[@]}"; do
+    case "$f" in
+        *.cpp|*.CPP|*.cxx|*.CXX|*.hpp|*.HPP)
+            report_error "严禁提交 C++ 源文件/头文件：$f（本项目严禁 .cpp/.hpp，请使用纯 C .c/.h）"
+            ;;
+        *.cc|*.CC)
+            if [ "$ALLOW_CC" != "1" ]; then
+                report_error "检测到 .cc 文件：$f（本项目已确立纯 C 架构；若确有特殊需求请显式设置 NEZHA_ALLOW_CC=1）"
+            fi
+            ;;
+    esac
+done
+
+# ------------------------------------------------------------------------------
+# [2] 禁止提交构建产物、固件镜像、编译数据库与系统垃圾文件
+# ------------------------------------------------------------------------------
+echo "[2/10] 检查是否误暂存构建产物或临时文件..."
+for f in "${STAGED_FILES[@]}"; do
+    case "$f" in
+        build/*|.pio/*|dist/*|out/*)
+            report_error "禁止提交构建目录文件：$f"
+            ;;
+        *.o|*.obj|*.a|*.so|*.dylib|*.dll|*.elf|*.bin|*.hex|*.map|*.d|*.su)
+            report_error "禁止提交编译中间产物或固件二进制：$f"
+            ;;
+        compile_commands.json|sdkconfig|sdkconfig.old)
+            report_error "禁止提交自动生成的本地配置/编译数据库：$f（请仅提交 sdkconfig.defaults）"
+            ;;
+        *.DS_Store|*Thumbs.db|*.swp|*.swo)
+            report_error "禁止提交系统或编辑器临时文件：$f"
+            ;;
+        .env|.env.*|*.pem|*.key|*.p12)
+            report_error "禁止提交敏感环境变量或密钥文件：$f"
+            ;;
+    esac
+done
+
+# ------------------------------------------------------------------------------
+# [3] 单文件体积门禁
+# ------------------------------------------------------------------------------
+echo "[3/10] 检查暂存文件体积上限（<= ${MAX_FILE_SIZE_BYTES} 字节）..."
+for f in "${STAGED_FILES[@]}"; do
+    if [ -f "$f" ]; then
+        size="$(wc -c < "$f" | tr -d '[:space:]')"
+        if [ "$size" -gt "$MAX_FILE_SIZE_BYTES" ]; then
+            report_error "文件体积超出上限：$f（${size} 字节 > ${MAX_FILE_SIZE_BYTES} 字节）"
+        fi
+    fi
+done
+
+# ------------------------------------------------------------------------------
+# [4] Git 合并冲突标记检测
+# ------------------------------------------------------------------------------
+echo "[4/10] 扫描 Git 合并冲突残留标记..."
+for f in "${STAGED_FILES[@]}"; do
+    # 跳过钩子脚本自身（钩子脚本中含有用于检测冲突标记的正则文本）
+    if [ "$f" = ".githooks/pre-commit" ]; then
+        continue
+    fi
+    if [ -f "$f" ] && is_text_file "$f"; then
+        if grep -nE '^(<{7} |={7}$|>{7} )' "$f" >/dev/null 2>&1; then
+            report_error "文件包含未解决的 Git 合并冲突标记：$f"
+        fi
+    fi
+done
+
+# ------------------------------------------------------------------------------
+# [5] 敏感信息、私钥、Token 与硬编码 Wi-Fi 密码扫描
+# ------------------------------------------------------------------------------
+echo "[5/10] 扫描敏感凭据、私钥与硬编码密钥..."
+for f in "${STAGED_FILES[@]}"; do
+    if [ "$f" = ".githooks/pre-commit" ]; then
+        continue
+    fi
+    if [ -f "$f" ] && is_text_file "$f"; then
+        if grep -nE 'BEGIN (RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY' "$f" >/dev/null 2>&1; then
+            report_error "检测到私钥内容，严禁提交：$f"
+        fi
+        if grep -nE '(AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,})' "$f" >/dev/null 2>&1; then
+            report_error "检测到疑似云平台/API 访问密钥（Token），严禁提交：$f"
+        fi
+        if grep -nEi '(#define[[:space:]]+(WIFI_PASS|WIFI_PASSWORD|AP_PASSWORD)[[:space:]]+"[^"]+"|\.password[[:space:]]*=[[:space:]]*"[^"]+")' "$f" >/dev/null 2>&1; then
+            report_error "检测到疑似硬编码 Wi-Fi 密码，请改为配置项或运行期输入：$f"
+        fi
+    fi
+done
+
+# ------------------------------------------------------------------------------
+# [6] UTF-8 编码、LF 行尾、尾随空格与末尾换行校验
+# ------------------------------------------------------------------------------
+echo "[6/10] 检查文本编码、换行符与空白规范..."
+python3 - "${STAGED_FILES[@]}" <<'PYEOF'
+import sys
+from pathlib import Path
+
+errors = []
+warnings = []
+
+for rel in sys.argv[1:]:
+    p = Path(rel)
+    if not p.is_file() or p.is_symlink():
+        continue
+    data = p.read_bytes()
+    if b"\x00" in data:
+        # 二进制文件跳过文本检查
+        continue
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        errors.append(f"文件不是有效的 UTF-8 编码：{rel}")
+        continue
+
+    if "\r\n" in text:
+        errors.append(f"检测到 Windows CRLF 行尾，请统一转换为 LF：{rel}")
+
+    if text and not text.endswith("\n"):
+        errors.append(f"文本文件末尾缺少换行符（LF）：{rel}")
+
+    trailing_lines = [
+        idx for idx, line in enumerate(text.splitlines(), start=1)
+        if line.endswith((" ", "\t"))
+    ]
+    if trailing_lines:
+        sample = ", ".join(str(n) for n in trailing_lines[:5])
+        errors.append(f"文件存在尾随空格（行号：{sample}）：{rel}")
+
+for w in warnings:
+    print(f"  [提示] {w}")
+
+if errors:
+    for e in errors:
+        print(f"  [阻断] {e}", file=sys.stderr)
+    sys.exit(1)
+PYEOF
+if [ $? -ne 0 ]; then
+    ERRORS=$((ERRORS + 1))
+fi
+
+# ------------------------------------------------------------------------------
+# [7] C 源码安全规范静态检查（头文件保护宏、高危不安全函数、禁止提交标记）
+# ------------------------------------------------------------------------------
+echo "[7/10] 执行 C 源码安全与编码规范静态检查..."
+for f in "${STAGED_FILES[@]}"; do
+    case "$f" in
+        *.h)
+            if [ -f "$f" ]; then
+                if ! grep -qE '^\s*#ifndef\s+[A-Z0-9_]+|^\s*#pragma\s+once' "$f"; then
+                    report_error "头文件缺少保护宏（#ifndef ... #define ... #endif 或 #pragma once）：$f"
+                fi
+            fi
+            ;;
+    esac
+
+    case "$f" in
+        *.c|*.h)
+            if [ -f "$f" ]; then
+                if grep -nE '\b(gets|strcpy|strcat|sprintf|vsprintf)\s*\(' "$f" >/dev/null 2>&1; then
+                    report_error "检测到高危不安全 C 库函数（gets/strcpy/strcat/sprintf/vsprintf），请改用带长度边界检查的安全函数：$f"
+                fi
+                if grep -nE '(DO NOT COMMIT|TODO\(BLOCK\)|FIXME\(BLOCK\))' "$f" >/dev/null 2>&1; then
+                    report_error "检测到阻断性调试标记（DO NOT COMMIT / TODO(BLOCK) / FIXME(BLOCK)）：$f"
+                fi
+            fi
+            ;;
+    esac
+done
+
+# ------------------------------------------------------------------------------
+# [8] Shell 脚本与 .githooks 语法与可执行权限校验
+# ------------------------------------------------------------------------------
+echo "[8/10] 校验 Shell 脚本与 Git 钩子语法及执行权限..."
+for f in "${STAGED_FILES[@]}"; do
+    case "$f" in
+        *.sh|.githooks/*)
+            if [ -f "$f" ] && head -n 1 "$f" | grep -qE '^#!.*(bash|sh)'; then
+                if ! bash -n "$f" 2>/dev/null; then
+                    report_error "Shell 脚本存在语法错误（bash -n 校验失败）：$f"
+                fi
+                if [ ! -x "$f" ]; then
+                    report_error "脚本/钩子缺少可执行权限，请执行 chmod +x $f"
+                fi
+            fi
+            ;;
+    esac
+done
+
+# ------------------------------------------------------------------------------
+# [9] 宿主机纯 C11 编译与测试回归门禁
+# ------------------------------------------------------------------------------
+NEED_BUILD_CHECK=0
+for f in "${STAGED_FILES[@]}"; do
+    case "$f" in
+        src/*|include/*|platform/*|CMakeLists.txt|CMakePresets.json|makefile)
+            NEED_BUILD_CHECK=1
+            break
+            ;;
+    esac
+done
+
+if [ "$NEED_BUILD_CHECK" -eq 1 ] && [ "$SKIP_HOST_TEST" != "1" ]; then
+    echo "[9/10] 检测到核心源码或构建配置变更，正在运行宿主机纯 C11 编译与测试验证..."
+    if command -v cmake >/dev/null 2>&1; then
+        if ! cmake --preset debug >/dev/null 2>&1; then
+            report_error "宿主机 CMake 配置失败（cmake --preset debug）"
+        elif ! cmake --build --preset debug >/dev/null 2>&1; then
+            report_error "宿主机纯 C11 编译失败（cmake --build --preset debug）"
+        elif [ -x "./build/debug/bin/nezha_cyber_wifisec" ]; then
+            if ! ./build/debug/bin/nezha_cyber_wifisec >/dev/null 2>&1; then
+                report_error "宿主机纯 C 测试程序运行返回非零退出码"
+            else
+                echo "  [通过] 宿主机纯 C11 编译与冒烟测试通过"
+            fi
+        fi
+    else
+        report_warn "未检测到 cmake，已跳过宿主机编译验证。"
+    fi
+else
+    echo "[9/10] 本次变更不涉及核心源码/构建系统，跳过宿主机编译验证。"
+fi
+
+# ------------------------------------------------------------------------------
+# [10] 微粒度提交规模守护提醒
+# ------------------------------------------------------------------------------
+echo "[10/10] 检查提交粒度（鼓励每次微小变更独立提交）..."
+FILE_COUNT="${#STAGED_FILES[@]}"
+ADDED_LINES="$(git diff --cached --numstat | awk '$1 ~ /^[0-9]+$/ {sum += $1} END {print sum + 0}')"
+if [ "$FILE_COUNT" -gt "$MAX_TINY_FILES" ] || [ "$ADDED_LINES" -gt "$MAX_TINY_LINES" ]; then
+    report_warn "本次暂存改动较大（${FILE_COUNT} 个文件，+${ADDED_LINES} 行），建议拆分为更小的原子中文提交。"
+else
+    echo "  [通过] 提交粒度良好（${FILE_COUNT} 个文件，+${ADDED_LINES} 行）"
+fi
+
+echo "=================================================================="
+if [ "$ERRORS" -gt 0 ]; then
+    echo "【pre-commit 拦截】共发现 ${ERRORS} 项阻断错误、${WARNINGS} 项提示，请修复后重新提交！" >&2
+    exit 1
+fi
+
+echo "【pre-commit 通过】全部 10 项质量门禁检查通过（提示 ${WARNINGS} 项）。"
+exit 0
