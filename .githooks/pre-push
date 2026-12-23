@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# NezhaCyberWifiSec Git Hook: pre-push
+# 作用：推送到远程仓库前的终极质量门禁
+# 检查项：
+#   [1] 禁止误删受保护的 main / master 远程分支
+#   [2] 校验本地分支命名规范
+#   [3] 复核所有待推送提交的提交信息是否全部符合简体中文 commit-msg 规范
+#   [4] 运行宿主机纯 C11 编译与测试回归验证
+# ==============================================================================
+
+set -euo pipefail
+
+REMOTE_NAME="${1:-origin}"
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+ZERO_OID="0000000000000000000000000000000000000000"
+COMMIT_MSG_HOOK="$REPO_ROOT/.githooks/commit-msg"
+
+echo "================ 哪吒无线安全 pre-push 推送门禁（目标：${REMOTE_NAME}） ================"
+
+# [1] 检查分支命名规范
+CURRENT_BRANCH="$(git symbolic-ref --short HEAD 2>/dev/null || echo 'DETACHED')"
+if [ "$CURRENT_BRANCH" != "DETACHED" ]; then
+    if ! echo "$CURRENT_BRANCH" | grep -qE '^(main|master|develop|(feat|fix|refactor|docs|chore|sec|esp32|test)/[a-z0-9._-]+)$'; then
+        echo "  [阻断] 分支名 “${CURRENT_BRANCH}” 不符合命名规范。" >&2
+        echo "        允许：main / master / develop 或 feat|fix|refactor|docs|chore|sec|esp32|test/<小写名称>" >&2
+        exit 1
+    fi
+    echo "  [通过] 分支命名校验：${CURRENT_BRANCH}"
+fi
+
+# [2] 检查待推送引用与逐条提交信息复核
+TMP_MSG="$(mktemp)"
+trap 'rm -f "$TMP_MSG"' EXIT
+
+CHECKED_COMMITS=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    # 拦截删除远端 main / master 分支
+    if [ "$local_sha" = "$ZERO_OID" ]; then
+        if [ "$remote_ref" = "refs/heads/main" ] || [ "$remote_ref" = "refs/heads/master" ]; then
+            echo "  [阻断] 严禁删除受保护的远程主分支：${remote_ref}" >&2
+            exit 1
+        fi
+        continue
+    fi
+
+    if [ "$remote_sha" = "$ZERO_OID" ]; then
+        RANGE="$local_sha"
+    else
+        RANGE="${remote_sha}..${local_sha}"
+    fi
+
+    for commit in $(git rev-list "$RANGE"); do
+        git log -n 1 --format=%B "$commit" > "$TMP_MSG"
+        if ! "$COMMIT_MSG_HOOK" "$TMP_MSG" >/dev/null 2>&1; then
+            echo "  [阻断] 提交 ${commit:0:8} 不符合简体中文提交规范：" >&2
+            "$COMMIT_MSG_HOOK" "$TMP_MSG" >&2 || true
+            exit 1
+        fi
+        CHECKED_COMMITS=$((CHECKED_COMMITS + 1))
+    done
+done
+
+echo "  [通过] 已复核 ${CHECKED_COMMITS} 条待推送提交，全部符合简体中文规范。"
+
+# [3] 宿主机纯 C11 编译与测试回归检查
+if command -v cmake >/dev/null 2>&1; then
+    echo "  [检查] 正在执行推送前宿主机纯 C11 构建与测试..."
+    cmake --preset debug >/dev/null
+    cmake --build --preset debug >/dev/null
+    ./build/debug/bin/nezha_cyber_wifisec >/dev/null
+    echo "  [通过] 宿主机纯 C11 编译与测试验证通过。"
+fi
+
+echo "================ pre-push 门禁全部通过，允许推送 ================"
+exit 0
