@@ -1,7 +1,9 @@
 #ifndef NEZHA_PLATFORM_ESP32S3_H
 #define NEZHA_PLATFORM_ESP32S3_H
 
-/* ESP32-S3 硬件平台抽象头文件（纯 C / ESP-IDF 5.x） */
+#include "nz_control.h"
+#include "nz_radio.h"
+
 #if defined(ESP_PLATFORM) || defined(NEZHA_PLATFORM_ESP32S3)
 
 #include <esp_err.h>
@@ -14,6 +16,11 @@
 #include <freertos/task.h>
 #include <nvs_flash.h>
 
-#endif /* ESP32-S3 / ESP-IDF 平台 */
+#endif
 
-#endif /* NEZHA_PLATFORM_ESP32S3_H */
+void esp32s3_wifi_init(void);
+nz_result_t nz_esp32s3_radio_init(nz_radio_t *out);
+nz_result_t nz_esp32s3_console_init(nz_control_io_t *io);
+size_t nz_esp32s3_console_read(uint8_t *buffer, size_t capacity);
+
+#endif
