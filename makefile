@@ -8,6 +8,14 @@ CMAKE         ?= cmake
 PRESET        ?= debug
 PREFIX        ?= /usr/local
 IDF_BUILD_DIR ?= build/$(TARGET)
+LAB_ENABLE    ?= 0
+ACTIVE_TX     ?= 0
+RAW_DEAUTH    ?= 0
+
+LAB_FLAGS := \
+	-DNEZHA_ENABLE_LAB=$(if $(filter 1,$(LAB_ENABLE)),ON,OFF) \
+	-DNEZHA_ENABLE_ACTIVE_TX=$(if $(filter 1,$(ACTIVE_TX)),ON,OFF) \
+	-DNEZHA_ESP32S3_RAW_DEAUTH_BACKEND=$(if $(filter 1,$(RAW_DEAUTH)),ON,OFF)
 
 # ESP-IDF 5.5.4 与 Xtensa ESP32-S3 工具链路径（可通过环境变量覆盖）
 IDF_PATH         ?= $(HOME)/.platformio/packages/framework-espidf
@@ -34,7 +42,8 @@ configure:
 		-DIDF_TARGET=$(TARGET) \
 		-DPYTHON="$(IDF_PYTHON)" \
 		-DPYTHON_DEPS_CHECKED=1 \
-		-DESP_PLATFORM=1
+		-DESP_PLATFORM=1 \
+		$(LAB_FLAGS)
 
 build: configure
 	@echo "==> 正在编译 $(TARGET) 纯 C ESP-IDF 固件..."
@@ -108,9 +117,12 @@ help:
 	@echo "  make hooks          安装并激活本地 .githooks 提交质量门禁"
 	@echo "  make host           使用 CMake 编译宿主机纯 C11 测试程序"
 	@echo "  make test           编译并运行宿主机纯 C 测试程序"
+	@echo "  make build LAB_ENABLE=1  构建被动巡检实验室固件（不发送）"
+	@echo "  make build LAB_ENABLE=1 ACTIVE_TX=1 RAW_DEAUTH=1 构建显式声明后端的主动测试固件"
 	@echo "  make install        构建 release 版并安装至 PREFIX（默认 $(PREFIX)）"
 	@echo "  make clean          清理构建输出目录"
 	@echo "  make distclean      彻底清理构建目录、sdkconfig 与编译数据库"
 	@echo ""
 	@echo "可覆盖参数:"
 	@echo "  TARGET=$(TARGET)  PORT=<串口设备>  BAUD=$(BAUD)  PRESET=debug|release  PREFIX=$(PREFIX)"
+	@echo "  LAB_ENABLE=0|1  ACTIVE_TX=0|1  RAW_DEAUTH=0|1  IDF_BUILD_DIR=$(IDF_BUILD_DIR)"
