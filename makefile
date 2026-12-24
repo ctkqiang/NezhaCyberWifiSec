@@ -1,5 +1,7 @@
 # 哪吒无线安全固件（ESP32-S3 纯 C / ESP-IDF + 宿主机 CMake）构建脚本
 
+.DEFAULT_GOAL := help
+
 TARGET        ?= esp32s3
 PORT          ?=
 BAUD          ?= 115200
@@ -199,14 +201,19 @@ distclean:
 	@$(PROGRESS) step 100 "彻底清理完成"
 
 help:
-	@$(PROGRESS) step 0 "正在显示构建目标与参数"
+	@$(PROGRESS) step 0 "正在显示全部 make 目标"
 	@echo "哪吒无线安全固件（ESP32-S3 纯 C / ESP-IDF + 宿主机 CMake）"
 	@echo ""
-	@echo "常用命令:"
-	@echo "  make all            默认目标；等价于 make build"
-	@echo "  make build          编译 ESP32-S3 纯 C ESP-IDF 固件（CMake + Ninja）"
+	@echo "用法:"
+	@echo "  make                显示本帮助菜单（默认目标）"
+	@echo "  make <目标> [变量=值]..."
+	@echo ""
+	@echo "全部目标:"
+	@echo "  make all            全量构建；等价于 make build"
 	@echo "  make configure      仅刷新 ESP32-S3 构建配置"
-	@echo "  make flash          烧录固件至 ESP32-S3（别名：upload）"
+	@echo "  make build          编译 ESP32-S3 纯 C ESP-IDF 固件（CMake + Ninja）"
+	@echo "  make flash          烧录固件至 ESP32-S3（等价于 make upload）"
+	@echo "  make upload         烧录固件至 ESP32-S3（需 PORT=/dev/cu.xxx）"
 	@echo "  make monitor        打开串口监视器（需传入 PORT=/dev/cu.xxx）"
 	@echo "  make flash-monitor  烧录后立即打开串口监视器"
 	@echo "  make compiledb      重新生成 ESP32-S3 编译数据库 compile_commands.json"
@@ -214,11 +221,14 @@ help:
 	@echo "  make host           使用 CMake 编译宿主机纯 C11 测试程序"
 	@echo "  make test           编译并运行宿主机纯 C 测试程序"
 	@echo "  make format         按 .clang-format 统一全部 C/H 源码排版"
-	@echo "  make build LAB_ENABLE=1  构建被动巡检实验室固件（不发送）"
-	@echo "  make build LAB_ENABLE=1 ACTIVE_TX=1 RAW_DEAUTH=1 构建显式声明后端的主动测试固件"
 	@echo "  make install        构建 release 版并安装至 PREFIX（默认 $(PREFIX)）"
 	@echo "  make clean          清理构建输出目录"
 	@echo "  make distclean      彻底清理构建目录、sdkconfig 与编译数据库"
+	@echo "  make help           显示本帮助"
+	@echo ""
+	@echo "构建示例:"
+	@echo "  make build LAB_ENABLE=1  构建被动巡检实验室固件（不发送）"
+	@echo "  make build LAB_ENABLE=1 ACTIVE_TX=1 RAW_DEAUTH=1 构建显式声明后端的主动测试固件"
 	@echo ""
 	@echo "进度输出:"
 	@echo "  所有目标都显示彩色中文进度：[百分比 / 100%] [当前动作]"

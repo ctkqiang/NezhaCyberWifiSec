@@ -254,6 +254,8 @@ const size_t g_nz_lab_allowlist_count = 1;
 
 ## 构建与验证
 
+直接运行 `make`（不带目标）会调用 `make help` 显示完整目标菜单；实际构建请使用 `make build` 或 `make all`。
+
 ### 依赖
 
 - ESP32-S3 工具链与 ESP-IDF 5.5.4（`make` 默认使用本机 PlatformIO 的 IDF 路径，可通过 `IDF_PATH` 等变量覆盖）
