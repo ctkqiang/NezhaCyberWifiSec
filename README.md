@@ -10,6 +10,7 @@
 - 中文 Web 门户：扫描附近 Wi-Fi，显示 SSID、BSSID、信道、RSSI 和加密状态；选择目标；可选填终端 MAC；5–60 秒 Deauth；支持立即停止、倒计时、帧计数。
 - 主动发送：`make build` 默认启用 raw deauth 帧覆盖，烧录后即可在门户中扫描并发送 deauth。
 - LED 状态灯：`include/led.h`、`src/led.c` 驱动 WS2812；支持空闲呼吸、扫描、攻击和错误状态。
+- 调试热重启：门户右上角的“热重启”按钮或 `make hot-restart` 可让 ESP32-S3 软件复位并自动恢复页面。
 - 无需源码级 allowlist，也不依赖 UART 控制口操作；`make test` 提供宿主机纯 C11 自测。
 
 ## 硬件
@@ -55,8 +56,21 @@ make monitor       # 可选：查看串口日志；自动探测串口
 | GET | `/api/scan` | 开始扫描（异步；随后轮询状态） |
 | GET | `/api/start?index=0&station=&seconds=15` | 开始 Deauth；`station` 可留空表示广播 |
 | GET | `/api/stop` | 停止 Deauth |
+| POST | `/api/restart` | 调试热重启：约 0.2 秒后软件复位 ESP32-S3 |
 
 返回均为 UTF-8 JSON。`index` 是 `/api/aps` 返回的 `index`；`seconds` 的有效范围为 5–60。
+
+### 调试热重启
+
+门户右上角的“热重启”按钮会先弹出确认，再向 `POST /api/restart` 发送请求；ESP32-S3 在响应返回约 0.2 秒后通过 `esp_restart()` 复位。正在进行的扫描或 Deauth 会中断。页面会显示“热重启中…”，自动轮询直到设备恢复，再重新同步状态。
+
+电脑已经连接 `NezhaCyber` 时，也可以直接执行：
+
+```bash
+make hot-restart
+```
+
+默认请求 `http://192.168.4.1/api/restart`，可用 `PORTAL_URL` 覆盖。电脑不在门户网络时命令会失败并提示检查连接。热重启只复位芯片，不重新烧录固件。
 
 ## 构建
 
@@ -77,6 +91,7 @@ make build                            # 默认完整门户 Deauther 固件
 make build RAW_DEAUTH=0               # 可扫描/选目标，但禁用 Deauth
 make build LAB_ENABLE=0               # 不启用射频与门户
 make flash PORT=/dev/cu.usbmodemXXXX  # 指定串口烧录
+make hot-restart                      # 无线调试：重启设备（需连接 NezhaCyber）
 make test                             # 宿主机 C11 自测
 make format                           # 按 .clang-format 排版 C/H 文件
 ```
@@ -150,6 +165,7 @@ platform/esp32s3_radio.c              Wi-Fi 初始化、SoftAP 与驱动适配
 platform/esp32s3_raw_frame_override.c 原始 deauth 帧检查强符号
 src/portal.html                       中文单页门户（内嵌到固件）
 scripts/patch_raw_backend.sh          IDF libnet80211.a 补丁与还原
+scripts/hot_restart.py                make hot-restart 的 HTTP 请求脚本
 tests/test_portal.c                   门户与 deauth 构帧测试
 ```
 

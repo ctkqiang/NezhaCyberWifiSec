@@ -26,6 +26,10 @@ h1{margin:0;font-size:clamp(1.6rem,3.2vw,2rem);font-weight:750;line-height:1.05;
 .state{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .pill{display:inline-flex;align-items:center;gap:7px;height:33px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:rgba(6,22,31,.7);color:var(--mut);font-size:.74rem;white-space:nowrap}
 .pill i{flex:none;width:7px;height:7px;border-radius:50%;background:#5c7784}
+.restart{height:33px;padding:0 12px;border:1px solid rgba(251,191,36,.34);border-radius:99px;background:rgba(58,38,9,.34);color:#ffe9c4;font:inherit;font-size:.72rem;font-weight:650;line-height:1;white-space:nowrap;cursor:pointer;transition:opacity .15s,filter .15s,background .15s,border-color .15s}
+.restart:hover:not(:disabled){border-color:rgba(251,191,36,.6);background:rgba(58,38,9,.52)}
+.restart:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.restart:disabled{opacity:.42;cursor:not-allowed}
 #mode[data-state=idle] i,#link[data-state=on] i{background:var(--teal)}
 #mode[data-state=scan] i,#mode[data-state=boot] i,#link[data-state=boot] i{background:var(--cy2);animation:pulse 1.1s infinite}
 #mode[data-state=attack]{color:#ffe1b0;border-color:rgba(251,191,36,.34);background:rgba(52,32,8,.42)}
@@ -184,6 +188,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     <div class="state">
       <span id="mode" class="pill" data-state="boot" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="modeText">正在连接…</span></span>
       <span id="link" class="pill" data-state="boot"><i aria-hidden="true"></i><span id="linkText">链路检测中</span></span>
+      <button id="restartBtn" class="restart" type="button" title="调试：立即热重启 ESP32-S3，正在进行的扫描或 Deauth 会中断" disabled>热重启</button>
     </div>
   </div>
   <div class="meta" aria-label="设备概览">
@@ -267,11 +272,12 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
   const POLL = 700;
   const TO = 4500;
   const ACT = 8000;
+  const RESTART_WINDOW = 2000;
   const BCAST = 'ff:ff:ff:ff:ff:ff';
   const MAC = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i;
   const $ = (id) => document.getElementById(id);
   const el = {
-    mode: $('mode'), modeText: $('modeText'), link: $('link'), linkText: $('linkText'),
+    mode: $('mode'), modeText: $('modeText'), link: $('link'), linkText: $('linkText'), restartBtn: $('restartBtn'),
     apSsid: $('apSsid'), apIp: $('apIp'), apChannel: $('apChannel'),
     capRaw: $('capRaw'), capRawText: $('capRawText'), capTx: $('capTx'), capTxText: $('capTxText'),
     offline: $('offline'), msg: $('msg'),
@@ -301,6 +307,8 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
   let msg = null;
   let pollUntil = 0;
   let watching = false;
+  let restarting = false;
+  let restartingUntil = 0;
 
   const int = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
@@ -341,6 +349,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
   }
 
   function needsWatch() {
+    if (restarting) return true;
     if (!online || !st || wantScan || apsDirty) return true;
     if (st.scanning || st.attack_active) return true;
     return Date.now() < pollUntil;
@@ -367,9 +376,10 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     try { r = await call('/api/status', TO); }
     catch (error) { offline(); render(); return false; }
     if (!r.ok || !r.data || typeof r.data !== 'object') { offline(); render(); return false; }
+    if (restarting && Date.now() < restartingUntil) { render(); return false; }
     const s = r.data;
     const prev = st;
-    if (!online) { online = true; say('info', '连接已恢复，正在同步状态。'); }
+    if (!online) { online = true; restarting = false; say('info', '连接已恢复，正在同步状态。'); }
     st = s;
     if (s.scanning) {
       scanned = true;
@@ -531,12 +541,13 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
 
     let ms = 'idle';
     let mt = '空闲';
-    if (!online) { ms = 'offline'; mt = '重连中…'; }
+    if (!online) { ms = 'offline'; mt = restarting ? '热重启中…' : '重连中…'; }
     else if (!st) { ms = 'boot'; mt = '正在连接…'; }
     else if (isScanning()) { ms = 'scan'; mt = '扫描中'; }
     else if (isAttacking()) { ms = 'attack'; mt = '攻击中'; }
     else if (busy === 'start') { ms = 'attack'; mt = '启动中…'; }
     else if (busy === 'stop') { ms = 'attack'; mt = '停止中…'; }
+    else if (busy === 'restart') { ms = 'boot'; mt = '重启中…'; }
     el.mode.dataset.state = ms;
     el.modeText.textContent = mt;
 
@@ -549,6 +560,9 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     el.link.dataset.state = ls;
     el.linkText.textContent = lt;
     el.offline.hidden = online;
+    el.restartBtn.disabled = !online || !st || busy !== '';
+    el.restartBtn.textContent = (busy === 'restart' || restarting) ? '重启中…' : '热重启';
+    document.title = restarting ? '热重启中… · NezhaCyber' : 'NezhaCyber · Wi-Fi 实验室控制台';
   }
 
   function renderScan() {
@@ -766,6 +780,56 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     ensureWatch();
   }
 
+  function clearForRestart() {
+    st = null;
+    aps = [];
+    sel = null;
+    wantScan = false;
+    afterScan = false;
+    scanned = false;
+    scanSeen = false;
+    scanUnclear = false;
+    apsDirty = true;
+    apsLoaded = false;
+    pollUntil = 0;
+  }
+
+  async function restartDevice() {
+    if (busy || !online || !st) return;
+    if (!window.confirm('热重启会立即复位 ESP32-S3，正在进行的扫描或 Deauth 将中断。继续？')) return;
+    busy = 'restart';
+    say('warn', '正在发送热重启请求…');
+    render();
+    let r = null;
+    try {
+      const response = await fetch('/api/restart', { method: 'POST', cache: 'no-store', headers: { Accept: 'application/json' } });
+      let data = null;
+      try { data = await response.json(); } catch (error) { data = null; }
+      r = { ok: response.ok, data: data };
+    } catch (error) { r = null; }
+    busy = '';
+    if (!r) {
+      restarting = true;
+      restartingUntil = Date.now() + RESTART_WINDOW;
+      clearForRestart();
+      say('warn', '热重启请求未确认，正在等待设备恢复…');
+      offline();
+      render();
+      return;
+    }
+    if (!r.ok || !r.data || r.data.ok !== true) {
+      say('err', msgOf(r, '热重启请求失败，请稍后重试。'));
+      render();
+      return;
+    }
+    restarting = true;
+    restartingUntil = Date.now() + RESTART_WINDOW;
+    clearForRestart();
+    say('warn', '设备正在热重启，页面会在恢复后自动同步。');
+    offline();
+    render();
+  }
+
   function run(promise) {
     Promise.resolve(promise).catch(function () {
       offline();
@@ -777,6 +841,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     el.scanBtn.addEventListener('click', function () { run(scan()); });
     el.startBtn.addEventListener('click', function () { run(start()); });
     el.stopBtn.addEventListener('click', function () { run(stop()); });
+    el.restartBtn.addEventListener('click', function () { run(restartDevice()); });
     el.station.addEventListener('input', function () { render(); });
     document.querySelectorAll('input[name="seconds"]').forEach(function (radio) {
       radio.addEventListener('change', function () { render(); });

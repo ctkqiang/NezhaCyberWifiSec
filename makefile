@@ -5,6 +5,7 @@ SHELL := /bin/bash
 
 TARGET        ?= esp32s3
 PORT          ?=
+PORTAL_URL    ?= http://192.168.4.1
 BAUD          ?= 115200
 FLASH_BAUD    ?= 460800
 CMAKE         ?= cmake
@@ -49,7 +50,7 @@ IDF_CONFIGURE := env $(IDF_ENV) $(CMAKE) -G Ninja -B "$(IDF_BUILD_DIR)" \
 IDF_BUILD := env $(IDF_ENV) $(CMAKE) --build "$(IDF_BUILD_DIR)"
 DETECT_PORT := env $(IDF_ENV) "$(IDF_PYTHON)" scripts/detect_port.py
 
-.PHONY: all configure build flash upload monitor flash-monitor compiledb hooks host test install format clean distclean help
+.PHONY: all configure build flash upload monitor flash-monitor hot-restart compiledb hooks host test install format clean distclean help
 
 all: build
 	@$(PROGRESS) step 100 "全部目标完成"
@@ -149,6 +150,13 @@ monitor:
 flash-monitor: upload monitor
 	@$(PROGRESS) step 100 "烧录与监视流程完成"
 
+hot-restart:
+	@$(PROGRESS) step 0 "开始发送热重启请求"
+	@$(PROGRESS) step 20 "请确认电脑已连接 Wi-Fi NezhaCyber"
+	@$(PROGRESS) run 50 "正在请求 $(PORTAL_URL)/api/restart" "$(LOG_DIR)/hot-restart.log" -- \
+		python3 scripts/hot_restart.py "$(PORTAL_URL)/api/restart"
+	@$(PROGRESS) step 100 "热重启请求已发送；设备约 0.2 秒后复位"
+
 compiledb:
 	@$(PROGRESS) step 0 "开始刷新编译数据库"
 	@$(PROGRESS) step 15 "检查 ESP-IDF 工具链与路径"
@@ -244,6 +252,7 @@ help:
 	@echo "  make upload         烧录固件至 ESP32-S3（同 flash，PORT 可覆盖）"
 	@echo "  make monitor        打开串口监视器（自动探测串口；同步写日志）"
 	@echo "  make flash-monitor  烧录后立即打开串口监视器"
+	@echo "  make hot-restart    通过门户 API 热重启 ESP32-S3（电脑需连接 NezhaCyber）"
 	@echo "  make compiledb      重新生成 ESP32-S3 编译数据库 compile_commands.json"
 	@echo "  make hooks          安装并激活本地 .githooks 提交质量门禁"
 	@echo "  make host           使用 CMake 编译宿主机纯 C11 测试程序"
@@ -260,6 +269,7 @@ help:
 	@echo "  make build RAW_DEAUTH=0 构建可扫描/选目标但不发送的只读门户"
 	@echo "  make build LAB_ENABLE=0 关闭射频与门户，仅保留旧串口控制外壳"
 	@echo "  Wi-Fi 门户：SSID NezhaCyber（开放），浏览器访问 http://192.168.4.1"
+	@echo "  make hot-restart   无线调试：已连接 NezhaCyber 时重启设备"
 	@echo ""
 	@echo "进度输出:"
 	@echo "  所有目标都显示彩色中文进度：[百分比 / 100%] [当前动作]"
@@ -276,6 +286,6 @@ help:
 	@echo "  $(LOG_DIR)/monitor-latest.log 指向最近一次会话"
 	@echo ""
 	@echo "可覆盖参数:"
-	@echo "  TARGET=$(TARGET)  PORT=<串口设备，留空自动探测>  BAUD=$(BAUD)  PRESET=debug|release  PREFIX=$(PREFIX)"
+	@echo "  TARGET=$(TARGET)  PORT=<串口设备，留空自动探测>  PORTAL_URL=$(PORTAL_URL)  BAUD=$(BAUD)  PRESET=debug|release  PREFIX=$(PREFIX)"
 	@echo "  LAB_ENABLE=0|1  ACTIVE_TX=0|1  RAW_DEAUTH=0|1  IDF_BUILD_DIR=$(IDF_BUILD_DIR)"
 	@$(PROGRESS) step 100 "帮助显示完成"

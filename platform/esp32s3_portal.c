@@ -26,6 +26,8 @@ static uint16_t s_portal_sequence_number;
 static uint32_t s_scan_not_before_milliseconds;
 static bool s_portal_error;
 static nz_led_mode_t s_portal_led_mode = NZ_LED_MODE_OFF;
+static bool s_restart_requested;
+static uint32_t s_restart_not_before_milliseconds;
 
 static uint32_t nz_portal_current_time_milliseconds(void) {
     return (uint32_t) (esp_timer_get_time() / 1000);
@@ -277,6 +279,19 @@ static esp_err_t nz_portal_handle_stop(httpd_req_t *request) {
     return nz_portal_send_result(request, false, "当前没有进行中的 Deauth");
 }
 
+static esp_err_t nz_portal_handle_restart(httpd_req_t *request) {
+    uint32_t current_time_milliseconds = nz_portal_current_time_milliseconds();
+
+    nz_portal_lock();
+    s_restart_requested = true;
+    s_restart_not_before_milliseconds =
+        current_time_milliseconds + NZ_PORTAL_REPLY_DELAY_MILLISECONDS;
+    nz_portal_set_message(&s_portal, "设备即将热重启…");
+    nz_portal_unlock();
+
+    return nz_portal_send_result(request, true, "设备即将热重启");
+}
+
 static bool nz_portal_switch_channel(uint8_t channel) {
     bool changed = false;
     esp_err_t result;
@@ -510,6 +525,7 @@ static void nz_portal_update_led(void) {
 
 void nz_esp32s3_portal_poll(void) {
     uint32_t current_time_milliseconds;
+    bool should_restart = false;
     bool should_scan = false;
     bool should_stop_attack = false;
     bool attack_due = false;
@@ -522,6 +538,10 @@ void nz_esp32s3_portal_poll(void) {
     current_time_milliseconds = nz_portal_current_time_milliseconds();
 
     nz_portal_lock();
+    if (s_restart_requested &&
+        (int32_t) (current_time_milliseconds - s_restart_not_before_milliseconds) >= 0) {
+        should_restart = true;
+    }
     if (s_portal.scan_requested && !s_portal.attack.active &&
         (int32_t) (current_time_milliseconds - s_scan_not_before_milliseconds) >= 0) {
         s_portal.scan_requested = false;
@@ -542,6 +562,11 @@ void nz_esp32s3_portal_poll(void) {
         }
     }
     nz_portal_unlock();
+
+    if (should_restart) {
+        esp_restart();
+        return;
+    }
 
     if (should_scan) {
         nz_portal_scan_networks();
@@ -638,6 +663,12 @@ static const httpd_uri_t s_portal_routes[] = {
         .handler = nz_portal_handle_stop,
         .user_ctx = NULL,
     },
+    {
+        .uri = "/api/restart",
+        .method = HTTP_POST,
+        .handler = nz_portal_handle_restart,
+        .user_ctx = NULL,
+    },
 };
 
 nz_result_t nz_esp32s3_portal_init(void) {
@@ -655,6 +686,8 @@ nz_result_t nz_esp32s3_portal_init(void) {
     }
     s_scan_not_before_milliseconds = 0;
     s_portal_error = false;
+    s_restart_requested = false;
+    s_restart_not_before_milliseconds = 0;
     s_portal_led_mode = NZ_LED_MODE_OFF;
 
     http_configuration.stack_size = 8192;
