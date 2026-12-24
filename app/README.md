@@ -1,6 +1,6 @@
 # NezhaCyber 无线终端
 
-NezhaCyber 无线终端是 **NezhaCyberWifiSec** 项目的原生 Android 客户端。它通过 Jetpack Compose 提供一套 CRT 终端风格的现场操作界面，连接 ESP32-S3 开放的 `NezhaCyber` 热点，自动探测 `192.168.4.1`，并完成无线网络扫描、反认证测试与设备实时日志查看。应用不包含 WebView，也不是网页的简单封装。
+NezhaCyber 无线终端是 **NezhaCyberWifiSec** 项目的原生 Android 客户端，包名（applicationId）为 `xin.ctkqiang.cyber.console`。它通过 Jetpack Compose 提供一套 CRT 终端风格的现场操作界面，连接 ESP32-S3 开放的 `NezhaCyber` 热点，自动探测 `192.168.4.1`，并完成无线网络扫描、反认证测试与设备实时日志查看。应用不包含 WebView，也不是网页的简单封装。
 
 <img src="../docs/screenshots/android.png" alt="NezhaCyber 无线终端" width="300">
 
@@ -62,7 +62,7 @@ export ANDROID_HOME=/path/to/Android/sdk
 ## 代码结构
 
 ```text
-app/src/main/java/com/nezha/cyber/console/
+app/src/main/java/xin/ctkqiang/cyber/console/
 ├── MainActivity.kt               权限请求、系统设置跳转与 Compose 入口
 ├── core/
 │   ├── constants/                DeviceContract、ConsoleText

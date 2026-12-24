@@ -55,7 +55,7 @@ cd app
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-也可以直接用 Android Studio 打开 `app/` 项目运行。应用启动后会自动探测设备并接入 `NezhaCyber`；首次连接需要授权和确认 Android 系统的无线接入弹窗。目标信道切换或设备重启导致热点断开后，系统可能再次提示确认，应用会自动重试接入。
+也可以直接用 Android Studio 打开 `app/` 项目运行；应用包名为 `xin.ctkqiang.cyber.console`。应用启动后会自动探测设备并接入 `NezhaCyber`；首次连接需要授权和确认 Android 系统的无线接入弹窗。目标信道切换或设备重启导致热点断开后，系统可能再次提示确认，应用会自动重试接入。
 
 ## 构建与配置
 

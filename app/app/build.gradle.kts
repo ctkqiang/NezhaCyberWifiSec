@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "com.nezha.cyber.console"
+    namespace = "xin.ctkqiang.cyber.console"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.nezha.cyber.console"
+        applicationId = "xin.ctkqiang.cyber.console"
         minSdk = 29
         targetSdk = 34
         versionCode = 1
