@@ -1,6 +1,7 @@
 #include "esp32s3.h"
 
 #include <esp_timer.h>
+#include <esp_wifi_default.h>
 #include <stdatomic.h>
 #include <string.h>
 
@@ -11,6 +12,13 @@ typedef struct {
 } nz_esp32s3_radio_context_t;
 
 static nz_esp32s3_radio_context_t s_radio_context;
+
+#if NEZHA_ESP32S3_RAW_DEAUTH_BACKEND
+extern int ieee80211_raw_frame_sanity_check(int32_t frame_type,
+                                            int32_t frame_subtype,
+                                            int32_t frame_reason,
+                                            int32_t system_sequence);
+#endif
 
 static void nz_esp32s3_promiscuous_callback(void *buffer, wifi_promiscuous_pkt_type_t type);
 
@@ -24,14 +32,33 @@ void esp32s3_wifi_init(void) {
     ESP_ERROR_CHECK(result);
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
+    (void) esp_netif_create_default_wifi_sta();
+    (void) esp_netif_create_default_wifi_ap();
 
     wifi_init_config_t configuration = WIFI_INIT_CONFIG_DEFAULT();
+    wifi_config_t access_point_configuration;
     ESP_ERROR_CHECK(esp_wifi_init(&configuration));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
     ESP_ERROR_CHECK(esp_wifi_set_country_code(NZ_WIFI_COUNTRY_CODE, true));
+
+    memset(&access_point_configuration, 0, sizeof(access_point_configuration));
+    memcpy(access_point_configuration.ap.ssid, NZ_PORTAL_SSID, sizeof(NZ_PORTAL_SSID) - 1u);
+    access_point_configuration.ap.ssid_len = (uint8_t) (sizeof(NZ_PORTAL_SSID) - 1u);
+    access_point_configuration.ap.channel = (uint8_t) NZ_PORTAL_AP_CHANNEL;
+    access_point_configuration.ap.authmode = WIFI_AUTH_OPEN;
+    access_point_configuration.ap.max_connection = 4;
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &access_point_configuration));
+
     ESP_ERROR_CHECK(esp_wifi_start());
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
+
+#if NEZHA_ESP32S3_RAW_DEAUTH_BACKEND
+    {
+        volatile int raw_frame_check_result = ieee80211_raw_frame_sanity_check(0, 0, 0, 0);
+        (void) raw_frame_check_result;
+    }
+#endif
 }
 
 static void nz_esp32s3_promiscuous_callback(void *buffer, wifi_promiscuous_pkt_type_t type) {

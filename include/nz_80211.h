@@ -40,5 +40,13 @@ nz_result_t nz_80211_build_deauth(const nz_deauth_parameters_t *parameters,
                                   uint8_t *output,
                                   size_t output_capacity,
                                   size_t *output_length);
+nz_result_t nz_80211_build_deauth_frame(const nz_mac_address_t *destination_address,
+                                        const nz_mac_address_t *source_address,
+                                        const nz_mac_address_t *bssid,
+                                        uint16_t sequence_number,
+                                        uint16_t reason_code,
+                                        uint8_t *output,
+                                        size_t output_capacity,
+                                        size_t *output_length);
 
 #endif

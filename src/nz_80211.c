@@ -185,3 +185,43 @@ nz_result_t nz_80211_build_deauth(const nz_deauth_parameters_t *parameters,
     *output_length = NZ_80211_DEAUTH_FRAME_LENGTH;
     return NZ_OK;
 }
+
+nz_result_t nz_80211_build_deauth_frame(const nz_mac_address_t *destination_address,
+                                        const nz_mac_address_t *source_address,
+                                        const nz_mac_address_t *bssid,
+                                        uint16_t sequence_number,
+                                        uint16_t reason_code,
+                                        uint8_t *output,
+                                        size_t output_capacity,
+                                        size_t *output_length) {
+    uint16_t sequence_control;
+
+    if (output_length == NULL) {
+        return NZ_ERR_INVALID_ARG;
+    }
+    *output_length = 0;
+    if (destination_address == NULL || source_address == NULL || bssid == NULL || output == NULL) {
+        return NZ_ERR_INVALID_ARG;
+    }
+    if (output_capacity < NZ_80211_DEAUTH_FRAME_LENGTH) {
+        return NZ_ERR_BUFFER;
+    }
+    if ((uint32_t) sequence_number > NZ_80211_SEQUENCE_MAX || reason_code == 0u) {
+        return NZ_ERR_INVALID_ARG;
+    }
+
+    output[0] = 0xc0u;
+    output[1] = 0x00u;
+    output[2] = 0x00u;
+    output[3] = 0x00u;
+    memcpy(output + 4u, destination_address->octets, NZ_MAC_ADDRESS_LENGTH);
+    memcpy(output + 10u, source_address->octets, NZ_MAC_ADDRESS_LENGTH);
+    memcpy(output + 16u, bssid->octets, NZ_MAC_ADDRESS_LENGTH);
+
+    sequence_control = (uint16_t) (((uint32_t) sequence_number & 0x0fffu) << 4u);
+    nz_80211_write_uint16_little_endian(output + 22u, sequence_control);
+    nz_80211_write_uint16_little_endian(output + 24u, reason_code);
+
+    *output_length = NZ_80211_DEAUTH_FRAME_LENGTH;
+    return NZ_OK;
+}

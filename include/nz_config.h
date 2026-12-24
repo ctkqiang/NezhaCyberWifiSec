@@ -77,4 +77,25 @@
 #define NZ_CONSOLE_UART_BAUD 115200
 #endif
 
+#ifndef NZ_PORTAL_SSID
+#define NZ_PORTAL_SSID "NezhaCyber"
+#endif
+#ifndef NZ_PORTAL_AP_CHANNEL
+#define NZ_PORTAL_AP_CHANNEL 1
+#endif
+#ifndef NZ_PORTAL_HTTP_PORT
+#define NZ_PORTAL_HTTP_PORT 80
+#endif
+#define NZ_PORTAL_IP_ADDRESS "192.168.4.1"
+
+#ifndef NZ_STATUS_LED_GPIO
+#define NZ_STATUS_LED_GPIO 48
+#endif
+#ifndef NZ_STATUS_LED_COUNT
+#define NZ_STATUS_LED_COUNT 16
+#endif
+#ifndef NZ_STATUS_LED_BRIGHTNESS
+#define NZ_STATUS_LED_BRIGHTNESS 32
+#endif
+
 #endif

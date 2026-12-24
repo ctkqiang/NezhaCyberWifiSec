@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#04121a">
+<title>NezhaCyber · Wi-Fi 实验室控制台</title>
+<style>
+:root{--line:rgba(125,211,252,.13);--text:#e9f7fb;--mut:#90aab6;--dim:#607c88;--cy:#67e8f9;--cy2:#22d3ee;--teal:#2dd4bf;--amber:#fbbf24;--rose:#fb7185;--mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#030b11;scroll-behavior:smooth}
+body{margin:0;min-height:100vh;overflow-x:hidden;color:var(--text);font:15px/1.55 var(--sans);background:radial-gradient(900px 520px at 88% -5%,rgba(34,211,238,.16),transparent 62%),radial-gradient(800px 600px at -8% 35%,rgba(8,145,178,.13),transparent 60%),#030b11;-webkit-font-smoothing:antialiased}
+svg{display:block}
+button{font-family:inherit}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.wrap{width:100%;max-width:1180px;margin:0 auto;padding-inline:clamp(16px,4vw,32px)}
+.top{padding-top:clamp(20px,4vw,34px)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}
+.mark{display:grid;place-items:center;flex:none;width:50px;height:50px;border:1px solid rgba(103,232,249,.28);border-radius:16px;background:radial-gradient(circle at 30% 20%,rgba(103,232,249,.2),rgba(7,23,32,.9));box-shadow:0 0 30px rgba(34,211,238,.15)}
+.mark svg{width:34px;height:34px}
+h1{margin:0;font-size:clamp(1.6rem,3.2vw,2rem);font-weight:750;line-height:1.05;letter-spacing:.01em;color:#eefcff;background:linear-gradient(98deg,#f4fdff 15%,#a9f0ff 60%,#38d5ea);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.brand p{margin:4px 0 0;color:var(--mut);font-size:.79rem;letter-spacing:.16em;line-height:1.4}
+.state{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:7px;height:33px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:rgba(6,22,31,.7);color:var(--mut);font-size:.74rem;white-space:nowrap}
+.pill i{flex:none;width:7px;height:7px;border-radius:50%;background:#5c7784}
+#mode[data-state=idle] i,#link[data-state=on] i{background:var(--teal)}
+#mode[data-state=scan] i,#mode[data-state=boot] i,#link[data-state=boot] i{background:var(--cy2);animation:pulse 1.1s infinite}
+#mode[data-state=attack]{color:#ffe1b0;border-color:rgba(251,191,36,.34);background:rgba(52,32,8,.42)}
+#mode[data-state=attack] i{background:var(--amber);animation:pulse .8s infinite}
+#mode[data-state=offline]{color:#ffd0d7;border-color:rgba(251,113,133,.34);background:rgba(58,19,27,.42)}
+#mode[data-state=offline] i,#link[data-state=off] i{background:var(--rose)}
+#link[data-state=off]{color:#ffd0d7;border-color:rgba(251,113,133,.3)}
+.meta{display:grid;grid-template-columns:1.25fr 1fr .6fr 1.35fr;gap:1px;margin-top:20px;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:rgba(125,211,252,.12)}
+.meta>div{min-width:0;padding:12px 16px;background:linear-gradient(180deg,#081b26,#05131b)}
+.ml{display:block;margin-bottom:3px;color:var(--dim);font-size:.65rem;letter-spacing:.1em}
+.mv{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.97rem;font-weight:650;line-height:1.45}
+.mv.mono{font-size:.87rem}
+.caps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:25px}
+.cap{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--mut);font-size:.69rem}
+.cap i{flex:none;width:6px;height:6px;border-radius:50%;background:#566f7b}
+.cap b{font-weight:650;color:var(--mut)}
+.cap[data-on="1"] i{background:var(--teal);box-shadow:0 0 7px rgba(45,212,191,.6)}
+.cap[data-on="1"] b{color:#93f3e7}
+.cap[data-on="0"] i{background:var(--rose)}
+.cap[data-on="0"] b{color:#ffb4be}
+.offline{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;margin-top:14px;padding:10px 13px;border:1px solid rgba(251,113,133,.36);border-radius:12px;background:rgba(77,23,34,.42);font-size:.79rem}
+.offline strong{color:#fff0f2;font-weight:650}
+.offline span{color:#e6aeb6;font-size:.72rem}
+.notice{margin:14px 0 0;padding:10px 13px;border:1px solid rgba(103,232,249,.16);border-radius:12px;background:linear-gradient(90deg,rgba(8,46,58,.52),rgba(6,22,31,.42));color:#b6d4df;font-size:.78rem;line-height:1.65}
+.notice strong{margin-right:6px;color:var(--text);font-weight:650}
+.notice code{padding:1px 5px;border-radius:4px;background:rgba(103,232,249,.09);color:#c9f8ff;font:.9em var(--mono);white-space:nowrap}
+.msg{display:flex;gap:8px;align-items:flex-start;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:11px;background:rgba(6,22,31,.62);color:#d9eef4;font-size:.78rem;line-height:1.55;overflow-wrap:anywhere}
+.msg::before{content:"";flex:none;width:6px;height:6px;margin-top:6px;border-radius:50%;background:var(--cy2)}
+.msg[data-tone=ok]{border-color:rgba(45,212,191,.3);background:rgba(11,52,48,.34);color:#d3fff8}
+.msg[data-tone=ok]::before{background:var(--teal)}
+.msg[data-tone=warn]{border-color:rgba(251,191,36,.3);background:rgba(58,38,9,.34);color:#ffe9c4}
+.msg[data-tone=warn]::before{background:var(--amber)}
+.msg[data-tone=err]{border-color:rgba(251,113,133,.34);background:rgba(68,20,29,.36);color:#ffe1e5}
+.msg[data-tone=err]::before{background:var(--rose)}
+.grid{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
+.panel{padding:clamp(15px,2.2vw,22px);border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(8,27,37,.86),rgba(5,16,23,.88));box-shadow:0 22px 52px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.03)}
+.ph{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ph small{display:block;margin-bottom:3px;color:var(--cy2);font-size:.64rem;font-weight:650;letter-spacing:.13em}
+h2{margin:0;font-size:clamp(1.12rem,2vw,1.35rem);font-weight:690;line-height:1.25;letter-spacing:.01em}
+.tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.count{padding:5px 9px;border:1px solid var(--line);border-radius:99px;background:rgba(6,21,29,.5);color:var(--mut);font-size:.69rem;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid transparent;border-radius:11px;background:rgba(8,25,34,.7);color:var(--text);font:inherit;font-size:.84rem;font-weight:650;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .15s,filter .15s,background .15s,border-color .15s}
+.btn:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
+.btn.primary{color:#03222b;border-color:rgba(165,243,252,.65);background:linear-gradient(135deg,#a5f3fc,#22d3ee 55%,#06b6d4);box-shadow:0 8px 20px rgba(34,211,238,.17),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn.primary:hover:not(:disabled){filter:brightness(1.07)}
+.btn.stop{min-width:86px;color:#ffd6dc;border-color:rgba(251,113,133,.36);background:rgba(251,113,133,.08)}
+.btn.stop:not(:disabled){border-color:rgba(251,113,133,.62);background:rgba(251,113,133,.16);box-shadow:0 0 20px rgba(251,113,133,.12)}
+.scan-state{display:flex;align-items:center;gap:8px;margin-top:12px;padding:9px 12px;border:1px solid rgba(103,232,249,.2);border-radius:11px;background:rgba(9,40,52,.42);color:#bdeaf4;font-size:.76rem;line-height:1.5}
+.spinner{flex:none;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .75s linear infinite}
+.ap-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.ap{display:block;position:relative;width:100%;padding:10px 12px 10px 15px;border:1px solid rgba(125,211,252,.09);border-radius:11px;background:rgba(6,21,30,.48);color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .15s,background .15s,box-shadow .15s}
+.ap:hover{border-color:rgba(103,232,249,.26);background:rgba(9,34,45,.64)}
+.ap:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.ap[aria-pressed=true]{border-color:rgba(103,232,249,.55);background:linear-gradient(100deg,rgba(34,211,238,.13),rgba(7,26,35,.74));box-shadow:inset 3px 0 0 var(--cy),0 0 22px rgba(34,211,238,.06)}
+.ap:disabled{cursor:default;opacity:.7}
+.ap:disabled:hover{border-color:rgba(125,211,252,.09);background:rgba(6,21,30,.48)}
+.ap-top{display:flex;align-items:center;gap:8px;min-width:0}
+.ap-name{min-width:0;font-size:.88rem;font-weight:620;line-height:1.35;overflow-wrap:anywhere}
+.ap-meta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px;margin-top:3px;color:var(--mut);font-size:.69rem}
+.ap-bssid{font-size:.69rem;color:#acc6d1}
+.ap-ch,.ap-rssi{white-space:nowrap}
+.sec{display:inline-flex;flex:none;align-items:center;padding:1px 6px;border:1px solid rgba(94,234,212,.22);border-radius:99px;background:rgba(45,212,191,.08);color:#9df3e6;font-size:.63rem;white-space:nowrap}
+.sec.open{border-color:rgba(251,191,36,.24);background:rgba(251,191,36,.06);color:#fcd58a}
+.empty{margin-top:14px;padding:22px 14px;border:1px dashed rgba(125,211,252,.17);border-radius:13px;background:rgba(5,18,25,.35);color:var(--mut);text-align:center;font-size:.76rem;line-height:1.6}
+.empty b{display:block;margin-bottom:3px;color:var(--text);font-size:.86rem;font-weight:620}
+.empty p{margin:0}
+.scan-foot{margin:10px 0 0;color:var(--dim);font-size:.67rem;line-height:1.5}
+.badge{display:inline-flex;align-items:center;min-height:25px;padding:0 9px;border:1px solid var(--line);border-radius:99px;background:rgba(6,21,29,.55);color:var(--mut);font-size:.65rem;white-space:nowrap}
+.badge[data-state=on]{color:#ffe1b0;border-color:rgba(251,191,36,.42);background:rgba(60,38,10,.42)}
+.target{margin-top:14px;padding:11px 13px;border:1px solid var(--line);border-radius:13px;background:rgba(5,19,27,.55);font-size:.76rem}
+.target[data-empty=true]{border-style:dashed}
+.t-empty b{display:block;margin-bottom:1px;color:var(--text);font-size:.84rem;font-weight:620}
+.t-empty span{color:var(--mut);font-size:.72rem}
+.t-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
+.t-label{color:var(--cy2);font-size:.64rem;letter-spacing:.1em}
+.t-ssid{display:block;margin-bottom:3px;font-size:1rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.t-meta{display:flex;flex-wrap:wrap;gap:3px 11px;color:var(--mut);font-size:.69rem}
+.t-meta b{color:#cfe9f2;font-weight:600;font-variant-numeric:tabular-nums}
+.t-meta .mono{font-size:.69rem}
+.lbl{display:block;margin:13px 0 5px;color:#c3dce5;font-size:.72rem;font-weight:600}
+.lbl em{margin-left:4px;padding:1px 5px;border:1px solid var(--line);border-radius:99px;color:var(--dim);font-size:.62rem;font-style:normal;font-weight:500}
+#station{width:100%;height:43px;padding:0 11px;border:1px solid rgba(125,211,252,.16);border-radius:11px;background:rgba(4,16,23,.72);color:var(--text);font:.78rem var(--mono);letter-spacing:.02em;outline:none;transition:border-color .15s,box-shadow .15s}
+#station::placeholder{color:#5c7c89;font-family:var(--sans);font-size:.73rem;letter-spacing:0;opacity:1}
+#station:focus{border-color:rgba(103,232,249,.58);box-shadow:0 0 0 3px rgba(34,211,238,.1)}
+#station[aria-invalid=true]{border-color:rgba(251,113,133,.6);box-shadow:0 0 0 3px rgba(251,113,133,.08)}
+.help,.err{margin:5px 0 0;font-size:.67rem;line-height:1.5}
+.help{color:var(--dim)}
+.err{color:#ffb3bf}
+fieldset{margin:13px 0 0;padding:0;border:0;min-width:0}
+legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:600}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;width:1px;height:1px;opacity:0}
+.seg span{display:flex;align-items:center;justify-content:center;height:38px;border:1px solid rgba(125,211,252,.14);border-radius:9px;background:rgba(5,19,27,.55);color:var(--mut);font-size:.76rem;font-weight:600;transition:border-color .15s,background .15s,color .15s}
+.seg label:hover span{border-color:rgba(103,232,249,.34);color:var(--text)}
+.seg input:checked+span{border-color:rgba(103,232,249,.66);background:linear-gradient(180deg,rgba(34,211,238,.2),rgba(34,211,238,.08));color:#e7fdff;box-shadow:inset 0 0 0 1px rgba(103,232,249,.16)}
+.seg input:focus-visible+span{outline:2px solid var(--cy);outline-offset:2px}
+.actions{display:flex;gap:8px;margin-top:16px}
+.actions .primary{flex:1;min-height:46px;font-size:.9rem}
+.actions .stop{min-height:46px}
+.hint{position:relative;min-height:1.55em;margin:9px 0 0;padding-left:13px;color:var(--mut);font-size:.69rem;line-height:1.55}
+.hint::before{content:"";position:absolute;left:0;top:.55em;width:5px;height:5px;border-radius:50%;background:var(--cy2)}
+.hint[data-tone=ok]{color:#a5e8e2}
+.hint[data-tone=ok]::before{background:var(--teal)}
+.hint[data-tone=bad]{color:#ffb1bd}
+.hint[data-tone=bad]::before{background:var(--rose)}
+.live{margin-top:14px;padding:12px 13px;border:1px solid rgba(251,191,36,.26);border-radius:13px;background:linear-gradient(160deg,rgba(50,31,8,.52),rgba(8,21,27,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.live-head{display:flex;align-items:center;gap:7px;margin-bottom:7px;color:#ffe0ae;font-size:.75rem;font-weight:620}
+.live-badge{padding:1px 6px;border-radius:99px;background:var(--amber);color:#1c1202;font-size:.6rem;font-weight:650;letter-spacing:.06em}
+.live-main{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cd{display:flex;align-items:baseline;gap:4px}
+.cd small{color:#b99f78;font-size:.65rem}
+.cd b{color:#fff4df;font-size:2.1rem;font-weight:700;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-shadow:0 0 20px rgba(251,191,36,.22)}
+.cd span{color:#d7b98a;font-size:.7rem}
+.stats{display:flex;gap:16px;margin-left:auto}
+.stats div{display:flex;flex-direction:column;gap:1px;min-width:48px}
+.stats small{color:#b99f78;font-size:.62rem;letter-spacing:.03em}
+.stats b{color:#f5ead4;font-family:var(--mono);font-size:.96rem;font-weight:600;font-variant-numeric:tabular-nums}
+.live-meta{margin:8px 0 0;padding-top:7px;border-top:1px solid rgba(251,191,36,.14);color:#d2b98f;font-size:.67rem;line-height:1.55;overflow-wrap:anywhere}
+.site{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px;margin-top:16px;padding-top:14px;padding-bottom:24px;color:var(--dim);font-size:.65rem;line-height:1.6}
+.site p{margin:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.3}}
+@media (max-width:1000px){.grid{grid-template-columns:1fr}}
+@media (max-width:820px){.meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){
+.top{padding-top:18px}
+.head{gap:10px}
+.brand{gap:10px}
+.mark{width:44px;height:44px;border-radius:14px}
+.mark svg{width:30px;height:30px}
+.brand p{font-size:.72rem;letter-spacing:.1em}
+.state{width:100%}
+.meta>div{padding:10px 12px}
+.panel{padding:14px;border-radius:16px}
+.tools{width:100%}
+.tools .btn{flex:1}
+.notice{font-size:.74rem}
+.stats{gap:10px}
+}
+@media (max-width:380px){.seg span{height:36px}.cd b{font-size:1.9rem}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <div class="head">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" focusable="false"><defs><linearGradient id="nzGrad" x1="10" y1="8" x2="38" y2="42" gradientUnits="userSpaceOnUse"><stop stop-color="#b9f8ff"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs><circle cx="24" cy="24" r="21" stroke="url(#nzGrad)" stroke-opacity=".55" stroke-width="1.4"/><path d="M24 8c2.4 5.7 7.4 8.7 7.4 15.5A7.4 7.4 0 0 1 24 31a7.4 7.4 0 0 1-7.4-7.5c0-3.4 1.8-5.1 3.4-8.2.7 1.8 1.6 3 2.7 3.8-.4-3.8.3-7.2 1.3-11.1Z" fill="url(#nzGrad)" fill-opacity=".9"/><circle cx="24" cy="24" r="2.6" fill="#04141c" stroke="#b9f8ff" stroke-width="1"/><path d="M10 35.5c4 2.6 8.7 4 14 4s10-1.4 14-4" stroke="url(#nzGrad)" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+      <div>
+        <h1>NezhaCyber</h1>
+        <p>Wi-Fi 实验室控制台</p>
+      </div>
+    </div>
+    <div class="state">
+      <span id="mode" class="pill" data-state="boot" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="modeText">正在连接…</span></span>
+      <span id="link" class="pill" data-state="boot"><i aria-hidden="true"></i><span id="linkText">链路检测中</span></span>
+    </div>
+  </div>
+  <div class="meta" aria-label="设备概览">
+    <div><span class="ml">热点 SSID</span><b class="mv" id="apSsid">NezhaCyber</b></div>
+    <div><span class="ml">管理 IP</span><b class="mv mono" id="apIp">192.168.4.1</b></div>
+    <div><span class="ml">当前信道</span><b class="mv mono" id="apChannel">—</b></div>
+    <div><span class="ml">发送能力</span><div class="caps"><span class="cap" id="capRaw"><i aria-hidden="true"></i>原始 Deauth <b id="capRawText">检测中</b></span><span class="cap" id="capTx"><i aria-hidden="true"></i>主动 TX <b id="capTxText">检测中</b></span></div></div>
+  </div>
+</header>
+<main class="wrap">
+  <div id="offline" class="offline" role="alert" hidden><strong>连接中断，正在等待恢复…</strong><span>已保留当前数据，恢复后会自动同步。</span></div>
+  <p class="notice" role="note"><strong>实验须知</strong>本设备提供开放热点 <code>NezhaCyber</code>；连接后访问 <code>http://192.168.4.1</code>。仅可在已取得书面授权、与外界隔离的实验环境中，对自有网络与设备使用。</p>
+  <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
+  <div class="grid">
+    <section class="panel" aria-labelledby="scanTitle">
+      <div class="ph">
+        <div><small>01 · 目标发现</small><h2 id="scanTitle">附近 Wi-Fi</h2></div>
+        <div class="tools"><span id="apCount" class="count">— 个网络</span><button id="scanBtn" class="btn primary" type="button" disabled>扫描附近 Wi-Fi</button></div>
+      </div>
+      <div id="scanState" class="scan-state" role="status" hidden><span class="spinner" aria-hidden="true"></span>正在扫描附近的 Wi-Fi… 热点可能短暂中断，请稍候。</div>
+      <div id="apList" class="ap-list" role="group" aria-label="附近的 Wi-Fi 网络"></div>
+      <div id="empty" class="empty"><b id="emptyTitle">尚未扫描</b><p id="emptyText">点击“扫描附近 Wi-Fi”发现周围的网络。</p></div>
+      <p id="scanFoot" class="scan-foot">等待设备状态…</p>
+    </section>
+    <section class="panel" aria-labelledby="ctrlTitle">
+      <div class="ph">
+        <div><small>02 · 攻击设置</small><h2 id="ctrlTitle">Deauth 控制</h2></div>
+        <span id="badge" class="badge" data-state="idle">待机</span>
+      </div>
+      <div id="target" class="target" data-empty="true">
+        <div id="targetEmpty" class="t-empty"><b>尚未选择目标</b><span>点击列表中的网络即可选择目标。</span></div>
+        <div id="targetFilled" hidden>
+          <div class="t-row"><span id="targetLabel" class="t-label">已选目标</span><span id="targetSec" class="sec" hidden></span></div>
+          <b id="targetSsid" class="t-ssid"></b>
+          <div class="t-meta"><span id="targetBssid" class="mono"></span><span>信道 <b id="targetChannel">—</b></span><span>RSSI <b id="targetRssi">—</b></span></div>
+        </div>
+      </div>
+      <label class="lbl" for="station">目标终端 MAC <em>可选</em></label>
+      <input id="station" name="station" type="text" placeholder="留空 = 广播全部终端（ff:ff:ff:ff:ff:ff）" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="17" aria-describedby="stationHelp">
+      <p id="macErr" class="err" role="alert" hidden>MAC 格式应为 xx:xx:xx:xx:xx:xx。</p>
+      <p id="stationHelp" class="help">填写单个终端 MAC 时仅针对该终端；留空或广播地址则针对该 AP 下全部终端。</p>
+      <fieldset>
+        <legend>持续时间</legend>
+        <div class="seg">
+          <label><input type="radio" name="seconds" value="5"><span>5 秒</span></label>
+          <label><input type="radio" name="seconds" value="15" checked><span>15 秒</span></label>
+          <label><input type="radio" name="seconds" value="30"><span>30 秒</span></label>
+          <label><input type="radio" name="seconds" value="60"><span>60 秒</span></label>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button id="startBtn" class="btn primary" type="button" disabled aria-describedby="hint">开始 Deauth</button>
+        <button id="stopBtn" class="btn stop" type="button" disabled>停止</button>
+      </div>
+      <p id="hint" class="hint" data-tone="wait">正在读取设备状态…</p>
+      <div id="live" class="live" hidden>
+        <div class="live-head"><span class="live-badge">进行中</span>Deauth 进行中</div>
+        <div class="live-main">
+          <div class="cd"><small>剩余</small><b id="countdown">0</b><span>秒</span></div>
+          <div class="stats"><div><small>已发送</small><b id="sent">0</b></div><div><small>失败</small><b id="failed">0</b></div></div>
+        </div>
+        <p id="liveMeta" class="live-meta"></p>
+      </div>
+    </section>
+  </div>
+</main>
+<footer class="wrap site">
+  <p>NezhaCyber · Wi-Fi 实验室控制台</p>
+  <p>仅限书面授权的隔离实验环境</p>
+</footer>
+<template id="apTpl">
+  <button type="button" class="ap" aria-pressed="false">
+    <span class="ap-top"><span class="ap-name"></span><span class="sec"></span></span>
+    <span class="ap-meta"><span class="ap-bssid mono"></span><span class="ap-ch"></span><span class="ap-rssi"></span></span>
+  </button>
+</template>
+<script>
+(function () {
+  'use strict';
+
+  const POLL = 700;
+  const TO = 4500;
+  const ACT = 8000;
+  const BCAST = 'ff:ff:ff:ff:ff:ff';
+  const MAC = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i;
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    mode: $('mode'), modeText: $('modeText'), link: $('link'), linkText: $('linkText'),
+    apSsid: $('apSsid'), apIp: $('apIp'), apChannel: $('apChannel'),
+    capRaw: $('capRaw'), capRawText: $('capRawText'), capTx: $('capTx'), capTxText: $('capTxText'),
+    offline: $('offline'), msg: $('msg'),
+    scanBtn: $('scanBtn'), scanState: $('scanState'), apCount: $('apCount'), apList: $('apList'),
+    empty: $('empty'), emptyTitle: $('emptyTitle'), emptyText: $('emptyText'), scanFoot: $('scanFoot'),
+    badge: $('badge'), target: $('target'), targetEmpty: $('targetEmpty'), targetFilled: $('targetFilled'),
+    targetLabel: $('targetLabel'), targetSec: $('targetSec'), targetSsid: $('targetSsid'),
+    targetBssid: $('targetBssid'), targetChannel: $('targetChannel'), targetRssi: $('targetRssi'),
+    station: $('station'), macErr: $('macErr'), startBtn: $('startBtn'), stopBtn: $('stopBtn'), hint: $('hint'),
+    live: $('live'), countdown: $('countdown'), sent: $('sent'), failed: $('failed'), liveMeta: $('liveMeta'),
+    tpl: $('apTpl')
+  };
+
+  let st = null;
+  let aps = [];
+  let sel = null;
+  let online = true;
+  let busy = '';
+  let wantScan = false;
+  let afterScan = false;
+  let scanned = false;
+  let scanSeen = false;
+  let scanSince = 0;
+  let scanUnclear = false;
+  let apsDirty = true;
+  let apsLoaded = false;
+  let msg = null;
+  let pollUntil = 0;
+  let watching = false;
+
+  const int = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+  const key = (a) => a.index + '|' + String(a.bssid || '').toLowerCase();
+  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const msgOf = (r, fallback) => (r && r.data && typeof r.data.message === 'string' && r.data.message.trim()) ? r.data.message.trim() : fallback;
+  const say = (tone, text) => { msg = [tone, text]; };
+
+  function isScanning() {
+    return !!((st && st.scanning) || wantScan || busy === 'scan');
+  }
+
+  function isAttacking() {
+    return !!(st && st.attack_active);
+  }
+
+  function selectionLocked() {
+    return isScanning() || isAttacking() || busy !== '';
+  }
+
+  async function call(path, timeout) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(path, { cache: 'no-store', headers: { Accept: 'application/json' }, signal: controller.signal });
+      let data = null;
+      try { data = await response.json(); } catch (error) { data = null; }
+      return { ok: response.ok, data: data };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function offline(text) {
+    online = false;
+    if (text) say('warn', text);
+    ensureWatch();
+  }
+
+  function needsWatch() {
+    if (!online || !st || wantScan || apsDirty) return true;
+    if (st.scanning || st.attack_active) return true;
+    return Date.now() < pollUntil;
+  }
+
+  function ensureWatch() {
+    if (watching) return;
+    watching = true;
+    (async function () {
+      try {
+        while (needsWatch()) {
+          await delay(POLL);
+          try { await tick(); } catch (error) { offline(); render(); }
+        }
+      } finally {
+        watching = false;
+        if (needsWatch()) ensureWatch();
+      }
+    })();
+  }
+
+  async function tick() {
+    let r;
+    try { r = await call('/api/status', TO); }
+    catch (error) { offline(); render(); return false; }
+    if (!r.ok || !r.data || typeof r.data !== 'object') { offline(); render(); return false; }
+    const s = r.data;
+    const prev = st;
+    if (!online) { online = true; say('info', '连接已恢复，正在同步状态。'); }
+    st = s;
+    if (s.scanning) {
+      scanned = true;
+      wantScan = true;
+      scanSeen = true;
+      scanUnclear = false;
+    }
+    if (!s.scanning && wantScan && (scanSeen || Date.now() - scanSince > 2500)) {
+      wantScan = false;
+      scanSeen = false;
+      afterScan = true;
+      apsDirty = true;
+      scanned = true;
+    }
+    if (prev && prev.attack_active && !s.attack_active) {
+      const sent = Math.max(int(prev.attack_frames_sent), int(s.attack_frames_sent));
+      const failed = Math.max(int(prev.attack_frames_failed), int(s.attack_frames_failed));
+      say('ok', 'Deauth 已结束：已发送 ' + sent + ' 帧，失败 ' + failed + ' 帧。');
+    }
+    if (apsDirty && !s.scanning) await loadAps();
+    render();
+    return true;
+  }
+
+  async function loadAps() {
+    let r;
+    try { r = await call('/api/aps', TO); }
+    catch (error) { offline(); return; }
+    if (!r.ok || !r.data || !Array.isArray(r.data.aps)) { offline(); return; }
+    const list = [];
+    r.data.aps.forEach(function (a, i) {
+      if (!a || typeof a !== 'object') return;
+      const idx = Number(a.index);
+      const rssi = (a.rssi === null || a.rssi === undefined || a.rssi === '') ? NaN : Number(a.rssi);
+      list.push({
+        index: Number.isInteger(idx) ? idx : i,
+        ssid: typeof a.ssid === 'string' ? a.ssid : '',
+        bssid: typeof a.bssid === 'string' ? a.bssid : '',
+        channel: int(a.channel),
+        rssi: Number.isFinite(rssi) ? rssi : null,
+        secure: a.secure === true
+      });
+    });
+    let lost = false;
+    if (sel) {
+      const keep = list.find((a) => same(a.bssid, sel.bssid)) || null;
+      if (!keep) lost = true;
+      sel = keep;
+    }
+    aps = list;
+    apsDirty = false;
+    apsLoaded = true;
+    buildAps();
+    if (afterScan) {
+      if (lost) say('warn', list.length ? '扫描完成，发现 ' + list.length + ' 个网络；原目标已不在结果中，请重新选择。' : '扫描完成，未发现附近的 Wi-Fi；原目标已清除。');
+      else if (scanUnclear) say('info', '连接已恢复，已同步当前网络列表。');
+      else if (list.length) say('ok', '扫描完成，发现 ' + list.length + ' 个网络。');
+      else say('info', '扫描完成，未发现附近的 Wi-Fi。');
+      afterScan = false;
+      scanUnclear = false;
+    }
+  }
+
+  function buildAps() {
+    el.apList.textContent = '';
+    const fragment = document.createDocumentFragment();
+    aps.forEach(function (a) {
+      const node = el.tpl.content.firstElementChild.cloneNode(true);
+      node.querySelector('.ap-name').textContent = a.ssid || '（隐藏网络）';
+      node.querySelector('.ap-bssid').textContent = a.bssid || '—';
+      node.querySelector('.ap-ch').textContent = '信道 ' + (a.channel || '—');
+      node.querySelector('.ap-rssi').textContent = 'RSSI ' + (a.rssi === null ? '—' : a.rssi + ' dBm');
+      const sec = node.querySelector('.sec');
+      sec.textContent = a.secure ? '加密' : '开放';
+      sec.classList.toggle('open', !a.secure);
+      node.dataset.key = key(a);
+      node.title = '选择此网络作为目标';
+      node.addEventListener('click', function () { choose(a); });
+      fragment.appendChild(node);
+    });
+    el.apList.appendChild(fragment);
+  }
+
+  function choose(a) {
+    if (selectionLocked()) return;
+    sel = a;
+    render();
+  }
+
+  function syncSelection() {
+    const locked = selectionLocked();
+    const k = sel ? key(sel) : '';
+    for (const node of el.apList.children) {
+      const on = !!sel && node.dataset.key === k;
+      node.setAttribute('aria-pressed', on ? 'true' : 'false');
+      node.disabled = locked;
+    }
+  }
+
+  function setCap(node, textNode, value) {
+    node.dataset.on = value === true ? '1' : value === false ? '0' : '';
+    textNode.textContent = value === true ? '已启用' : value === false ? '未启用' : (st ? '未知' : '检测中');
+  }
+
+  function readMac() {
+    const raw = el.station.value.trim();
+    if (!raw) return { valid: true, value: '', broadcast: true };
+    if (!MAC.test(raw)) return { valid: false, value: raw, broadcast: false };
+    const value = raw.toLowerCase();
+    return { valid: true, value: value, broadcast: value === BCAST };
+  }
+
+  function readSeconds() {
+    const checked = document.querySelector('input[name="seconds"]:checked');
+    const n = checked ? Number(checked.value) : 15;
+    return [5, 15, 30, 60].indexOf(n) >= 0 ? n : 15;
+  }
+
+  function startBlock(mac) {
+    if (!online) return ['bad', '连接中断，正在等待恢复…'];
+    if (!st) return ['wait', '正在读取设备状态…'];
+    if (isScanning()) return ['wait', '扫描进行中，请等待扫描结果。'];
+    if (isAttacking()) return ['wait', 'Deauth 正在进行中。'];
+    if (busy === 'start') return ['wait', '正在启动 Deauth…'];
+    if (busy === 'stop') return ['wait', '正在停止 Deauth…'];
+    if (busy) return ['wait', '正在处理上一条请求…'];
+    if (st.raw_deauth === false || st.active_tx === false) return ['bad', '设备未启用原始 Deauth 或主动 TX，无法开始。'];
+    if (!sel) return ['wait', '请先选择一个目标网络。'];
+    if (!mac.valid) return ['bad', '请先修正目标终端 MAC 地址。'];
+    return null;
+  }
+
+  function targetInfo() {
+    if (isAttacking()) {
+      const match = sel && same(sel.bssid, st.attack_bssid) ? sel : null;
+      return {
+        active: true,
+        ssid: st.attack_ssid || (sel && sel.ssid) || '',
+        bssid: st.attack_bssid || (sel && sel.bssid) || '',
+        channel: st.attack_channel || (sel && sel.channel) || 0,
+        rssi: match ? match.rssi : null,
+        secure: match ? match.secure : null
+      };
+    }
+    if (sel) return { active: false, ssid: sel.ssid, bssid: sel.bssid, channel: sel.channel, rssi: sel.rssi, secure: sel.secure };
+    return null;
+  }
+
+  function renderTop() {
+    if (st) {
+      const ssid = st.ssid || 'NezhaCyber';
+      el.apSsid.textContent = ssid;
+      el.apSsid.title = ssid;
+      el.apIp.textContent = st.ip || '192.168.4.1';
+      el.apChannel.textContent = st.channel ? String(st.channel) : '—';
+    }
+    setCap(el.capRaw, el.capRawText, st ? st.raw_deauth : undefined);
+    setCap(el.capTx, el.capTxText, st ? st.active_tx : undefined);
+
+    let ms = 'idle';
+    let mt = '空闲';
+    if (!online) { ms = 'offline'; mt = '重连中…'; }
+    else if (!st) { ms = 'boot'; mt = '正在连接…'; }
+    else if (isScanning()) { ms = 'scan'; mt = '扫描中'; }
+    else if (isAttacking()) { ms = 'attack'; mt = '攻击中'; }
+    else if (busy === 'start') { ms = 'attack'; mt = '启动中…'; }
+    else if (busy === 'stop') { ms = 'attack'; mt = '停止中…'; }
+    el.mode.dataset.state = ms;
+    el.modeText.textContent = mt;
+
+    let ls = 'off';
+    let lt = '链路中断';
+    if (online) {
+      ls = st ? 'on' : 'boot';
+      lt = st ? '链路正常' : '链路检测中';
+    }
+    el.link.dataset.state = ls;
+    el.linkText.textContent = lt;
+    el.offline.hidden = online;
+  }
+
+  function renderScan() {
+    const scanning = isScanning();
+    el.scanBtn.disabled = !online || !st || scanning || isAttacking() || busy !== '';
+    el.scanBtn.textContent = scanning ? '扫描中…' : '扫描附近 Wi-Fi';
+    el.scanState.hidden = !scanning;
+    el.apCount.textContent = (apsLoaded ? aps.length : '—') + ' 个网络';
+
+    const showEmpty = aps.length === 0 && !scanning;
+    el.empty.hidden = !showEmpty;
+    if (showEmpty) {
+      let title = '正在读取网络列表…';
+      let text = '正在连接设备，请稍候。';
+      if (!online) {
+        title = '等待连接恢复';
+        text = '恢复后将自动同步网络列表。';
+      } else if (apsLoaded && (scanned || (st && int(st.scan_count) > 0))) {
+        title = '未发现附近 Wi-Fi';
+        text = '可尝试靠近目标后重新扫描。';
+      } else if (apsLoaded) {
+        title = '尚未扫描';
+        text = '点击“扫描附近 Wi-Fi”发现周围的网络。';
+      }
+      el.emptyTitle.textContent = title;
+      el.emptyText.textContent = text;
+    }
+
+    let foot = '等待设备状态…';
+    if (scanning) foot = '正在扫描，请稍候…';
+    else if (!online) foot = '连接恢复后会自动同步。';
+    else if (st) {
+      const parts = ['已发现 ' + int(st.scan_count) + ' 个网络'];
+      if (aps.length) parts.push('点击网络即可选择目标');
+      else if (apsLoaded) parts.push('可重新扫描刷新列表');
+      const note = typeof st.message === 'string' ? st.message.trim() : '';
+      if (note && (note.indexOf('扫描失败') === 0 || note.indexOf('驱动拒绝') === 0 || note.indexOf('无法切换') === 0)) parts.push(note);
+      foot = parts.join(' · ');
+    }
+    el.scanFoot.textContent = foot;
+  }
+
+  function renderTarget() {
+    const t = targetInfo();
+    el.target.dataset.empty = t ? 'false' : 'true';
+    el.targetEmpty.hidden = !!t;
+    el.targetFilled.hidden = !t;
+    if (!t) return;
+    el.targetLabel.textContent = t.active ? '攻击目标' : '已选目标';
+    el.targetSsid.textContent = t.ssid || '（隐藏网络）';
+    el.targetBssid.textContent = t.bssid || '—';
+    el.targetChannel.textContent = t.channel ? String(t.channel) : '—';
+    el.targetRssi.textContent = (t.rssi === null || t.rssi === undefined) ? '—' : t.rssi + ' dBm';
+    if (typeof t.secure === 'boolean') {
+      el.targetSec.hidden = false;
+      el.targetSec.textContent = t.secure ? '加密' : '开放';
+      el.targetSec.classList.toggle('open', !t.secure);
+    } else {
+      el.targetSec.hidden = true;
+    }
+  }
+
+  function renderControls() {
+    const mac = readMac();
+    const block = startBlock(mac);
+    el.macErr.hidden = mac.valid;
+    if (mac.valid) el.station.removeAttribute('aria-invalid');
+    else el.station.setAttribute('aria-invalid', 'true');
+
+    el.startBtn.disabled = !!block;
+    el.startBtn.textContent = busy === 'start' ? '正在启动…' : '开始 Deauth';
+    if (block) {
+      el.hint.dataset.tone = block[0];
+      el.hint.textContent = block[1];
+    } else {
+      const seconds = readSeconds();
+      el.hint.dataset.tone = 'ok';
+      el.hint.textContent = mac.broadcast
+        ? '准备就绪：向该 AP 的全部终端广播 ' + seconds + ' 秒 Deauth。'
+        : '准备就绪：仅向终端 ' + mac.value + ' 发送 ' + seconds + ' 秒 Deauth。';
+    }
+
+    el.stopBtn.disabled = !(st && st.attack_active) || busy !== '';
+    el.stopBtn.textContent = busy === 'stop' ? '正在停止…' : '停止';
+  }
+
+  function renderLive() {
+    const active = isAttacking();
+    el.live.hidden = !active;
+    let label = '待机';
+    let state = 'idle';
+    if (busy === 'start') { label = '启动中'; state = 'on'; }
+    else if (busy === 'stop') { label = '停止中'; state = 'on'; }
+    else if (active) { label = '进行中'; state = 'on'; }
+    el.badge.textContent = label;
+    el.badge.dataset.state = state;
+    if (!active) return;
+
+    el.countdown.textContent = String(Math.max(0, Math.round(int(st.attack_seconds_left))));
+    el.sent.textContent = String(int(st.attack_frames_sent));
+    el.failed.textContent = String(int(st.attack_frames_failed));
+    const station = st.attack_station || '';
+    const bcast = st.attack_broadcast === true || same(station, BCAST);
+    el.liveMeta.textContent = '目标：' + (st.attack_ssid || (sel && sel.ssid) || '（隐藏网络）') + '（' + (st.attack_bssid || (sel && sel.bssid) || '—') + '） · 终端：' + (bcast ? '广播全部终端（' + BCAST + '）' : (station || '—'));
+  }
+
+  function render() {
+    renderTop();
+    renderScan();
+    renderTarget();
+    renderControls();
+    renderLive();
+    el.msg.hidden = !msg;
+    if (msg) {
+      el.msg.dataset.tone = msg[0];
+      el.msg.textContent = msg[1];
+    }
+    syncSelection();
+  }
+
+  async function scan() {
+    if (busy || !online || !st || isScanning() || isAttacking()) return;
+    busy = 'scan';
+    wantScan = true;
+    afterScan = false;
+    scanSeen = false;
+    scanSince = Date.now();
+    scanUnclear = false;
+    say('info', '正在请求扫描附近的 Wi-Fi…');
+    render();
+    let r = null;
+    try { r = await call('/api/scan', ACT); } catch (error) { r = null; }
+    if (!r) {
+      busy = '';
+      scanUnclear = true;
+      offline('扫描请求未送达，正在等待恢复后同步…');
+      render();
+      return;
+    }
+    busy = '';
+    if (!r.ok || !r.data || r.data.ok !== true) {
+      wantScan = false;
+      scanSeen = false;
+      say('err', msgOf(r, '扫描未能启动，请稍后重试。'));
+      render();
+      await tick();
+      ensureWatch();
+      return;
+    }
+    scanSince = Date.now();
+    say('info', msgOf(r, '扫描已启动，正在搜索附近 Wi-Fi…'));
+    render();
+    await tick();
+    ensureWatch();
+  }
+
+  async function start() {
+    if (busy) return;
+    const mac = readMac();
+    if (startBlock(mac)) { render(); return; }
+    const seconds = readSeconds();
+    const url = '/api/start?index=' + sel.index + '&station=' + mac.value + '&seconds=' + seconds;
+    busy = 'start';
+    say('info', '正在发送启动请求…');
+    render();
+    let r = null;
+    try { r = await call(url, ACT); } catch (error) { r = null; }
+    if (!r) {
+      busy = '';
+      offline('启动请求未送达，正在确认设备状态…');
+      render();
+      return;
+    }
+    busy = '';
+    if (!r.ok || !r.data || r.data.ok !== true) {
+      say('err', msgOf(r, '启动失败，请稍后重试。'));
+      render();
+      await tick();
+      ensureWatch();
+      return;
+    }
+    say('info', msgOf(r, '启动请求已发送，正在确认设备状态…'));
+    render();
+    await tick();
+    if (!st || !st.attack_active) pollUntil = Date.now() + 1500;
+    ensureWatch();
+    if (!st || !st.attack_active) render();
+  }
+
+  async function stop() {
+    if (busy || !st || !st.attack_active) return;
+    busy = 'stop';
+    say('info', '正在发送停止请求…');
+    render();
+    let r = null;
+    try { r = await call('/api/stop', ACT); } catch (error) { r = null; }
+    if (!r) {
+      busy = '';
+      offline('停止请求未送达，正在确认设备状态…');
+      render();
+      return;
+    }
+    busy = '';
+    if (!r.ok || (r.data && r.data.ok === false)) {
+      if (st && st.attack_active) {
+        say('err', msgOf(r, '停止请求失败，请重试。'));
+        render();
+        ensureWatch();
+        return;
+      }
+    }
+    say('info', msgOf(r, '停止请求已发送，正在确认停止…'));
+    render();
+    await tick();
+    ensureWatch();
+  }
+
+  function run(promise) {
+    Promise.resolve(promise).catch(function () {
+      offline();
+      render();
+    });
+  }
+
+  function init() {
+    el.scanBtn.addEventListener('click', function () { run(scan()); });
+    el.startBtn.addEventListener('click', function () { run(start()); });
+    el.stopBtn.addEventListener('click', function () { run(stop()); });
+    el.station.addEventListener('input', function () { render(); });
+    document.querySelectorAll('input[name="seconds"]').forEach(function (radio) {
+      radio.addEventListener('change', function () { render(); });
+    });
+    el.station.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' && !el.startBtn.disabled) {
+        event.preventDefault();
+        run(start());
+      }
+    });
+    render();
+    tick().then(ensureWatch, function () {
+      offline();
+      render();
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

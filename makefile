@@ -12,9 +12,9 @@ CLANG_FORMAT  ?= clang-format
 PRESET        ?= debug
 PREFIX        ?= /usr/local
 IDF_BUILD_DIR ?= build/$(TARGET)
-LAB_ENABLE    ?= 0
-ACTIVE_TX     ?= 0
-RAW_DEAUTH    ?= 0
+LAB_ENABLE    ?= 1
+ACTIVE_TX     ?= 1
+RAW_DEAUTH    ?= 1
 
 LAB_FLAGS := \
 	-DNEZHA_ENABLE_LAB=$(if $(filter 1,$(LAB_ENABLE)),ON,OFF) \
@@ -73,6 +73,12 @@ build:
 	@$(PROGRESS) run 20 "正在生成 $(TARGET) 构建配置" "$(LOG_DIR)/configure-$(TARGET).log" -- \
 		$(IDF_CONFIGURE)
 	@$(PROGRESS) step 35 "构建配置已就绪"
+	@if [ "$(RAW_DEAUTH)" = "1" ]; then \
+		$(PROGRESS) run 38 "正在启用原始 deauth 帧发送支持" "$(LOG_DIR)/raw-backend-$(TARGET).log" -- \
+			env IDF_TOOLCHAIN="$(IDF_TOOLCHAIN)" scripts/patch_raw_backend.sh "$(IDF_PATH)" "$(TARGET)"; \
+	else \
+		$(PROGRESS) step 38 "未启用原始 deauth 后端（RAW_DEAUTH=0）"; \
+	fi
 	@$(PROGRESS) run 45 "正在编译 $(TARGET) 固件与引导程序" "$(LOG_DIR)/build-$(TARGET).log" -- \
 		$(IDF_BUILD)
 	@if [ -f "$(IDF_BUILD_DIR)/compile_commands.json" ]; then \
@@ -249,8 +255,11 @@ help:
 	@echo "  make help           显示本帮助"
 	@echo ""
 	@echo "构建示例:"
-	@echo "  make build LAB_ENABLE=1  构建被动巡检实验室固件（不发送）"
-	@echo "  make build LAB_ENABLE=1 ACTIVE_TX=1 RAW_DEAUTH=1 构建显式声明后端的主动测试固件"
+	@echo "  make flash              默认构建并烧录：Wi-Fi 门户 + 主动 Deauth"
+	@echo "  make build             仅编译不烧录：LAB_ENABLE=1 ACTIVE_TX=1 RAW_DEAUTH=1 为默认值"
+	@echo "  make build RAW_DEAUTH=0 构建可扫描/选目标但不发送的只读门户"
+	@echo "  make build LAB_ENABLE=0 关闭射频与门户，仅保留旧串口控制外壳"
+	@echo "  Wi-Fi 门户：SSID NezhaCyber（开放），浏览器访问 http://192.168.4.1"
 	@echo ""
 	@echo "进度输出:"
 	@echo "  所有目标都显示彩色中文进度：[百分比 / 100%] [当前动作]"

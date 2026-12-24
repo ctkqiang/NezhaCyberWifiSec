@@ -7,5 +7,6 @@ void nz_test_ring_hopper(void);
 void nz_test_lab(void);
 void nz_test_engine(void);
 void nz_test_control(void);
+void nz_test_portal(void);
 
 #endif

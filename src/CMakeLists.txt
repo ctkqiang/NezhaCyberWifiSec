@@ -9,12 +9,20 @@ set(NEZHA_IDF_SOURCES
     "nz_telemetry.c"
     "nz_engine.c"
     "nz_control.c"
+    "nz_portal.c"
+    "led.c"
     "../platform/esp32s3_radio.c"
     "../platform/esp32s3_console.c"
+    "../platform/esp32s3_portal.c"
 )
+
+if(NEZHA_ESP32S3_RAW_DEAUTH_BACKEND)
+    list(APPEND NEZHA_IDF_SOURCES "../platform/esp32s3_raw_frame_override.c")
+endif()
 
 idf_component_register(
     SRCS ${NEZHA_IDF_SOURCES}
+    EMBED_TXTFILES "portal.html"
     INCLUDE_DIRS
         "../include"
         "../platform"
@@ -25,6 +33,8 @@ idf_component_register(
         nvs_flash
         esp_timer
         esp_driver_uart
+        esp_driver_rmt
+        esp_http_server
 )
 
 if(NEZHA_ENABLE_LAB)

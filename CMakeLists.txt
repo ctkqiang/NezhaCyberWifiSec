@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
 
-option(NEZHA_ENABLE_LAB "Enable allowlisted 802.11 lab radio operations" OFF)
-option(NEZHA_ENABLE_ACTIVE_TX "Enable gated deauth transmission" OFF)
+option(NEZHA_ENABLE_LAB "Enable the Wi-Fi portal and lab radio operations" OFF)
+option(NEZHA_ENABLE_ACTIVE_TX "Enable portal deauth transmission" OFF)
 option(NEZHA_ESP32S3_RAW_DEAUTH_BACKEND
-       "Declare a vetted ESP-IDF backend that permits raw deauth TX" OFF)
+       "Enable the ESP32-S3 raw frame sanity-check override backend" OFF)
 
 if(NEZHA_ENABLE_ACTIVE_TX AND NOT NEZHA_ENABLE_LAB)
     message(FATAL_ERROR "NEZHA_ENABLE_ACTIVE_TX requires NEZHA_ENABLE_LAB=ON")
@@ -47,6 +47,8 @@ else()
         src/nz_telemetry.c
         src/nz_engine.c
         src/nz_control.c
+        src/nz_portal.c
+        src/led.c
         tests/nz_selftest.c
         tests/test_support.c
         tests/fake_radio.c
@@ -55,6 +57,7 @@ else()
         tests/test_lab.c
         tests/test_engine.c
         tests/test_control.c
+        tests/test_portal.c
     )
 
     target_include_directories(nezha_cyber_wifisec
