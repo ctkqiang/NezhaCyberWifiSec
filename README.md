@@ -65,6 +65,8 @@ tests/
   nz_selftest.c            主机自测入口
   test_*.c                 802.11、环/跳频、门控、引擎、控制协议测试
   fake_radio.c             可注入帧、可注入失败的假射频驱动
+scripts/
+  make_progress.sh         彩色中文进度输出、命令日志与失败尾部
 ```
 
 ### 边界与数据流
@@ -256,6 +258,23 @@ const size_t g_nz_lab_allowlist_count = 1;
 
 - ESP32-S3 工具链与 ESP-IDF 5.5.4（`make` 默认使用本机 PlatformIO 的 IDF 路径，可通过 `IDF_PATH` 等变量覆盖）
 - CMake ≥ 3.16、Ninja、宿主机 C11 编译器（主机自测）
+
+### 进度输出与日志
+
+所有 phony 目标（含 `make help`、`make format`、`make clean`）都使用中文彩色进度行：
+
+```text
+[  0% / 100%] [开始运行宿主机纯 C11 自测]
+[ 20% / 100%] [正在生成宿主机构建文件]
+[ 50% / 100%] [正在编译宿主机测试程序]
+[ 80% / 100%] [正在执行宿主机 C11 自测]
+[100% / 100%] [宿主机自测全部通过]
+```
+
+- 进度颜色默认开启（青色起始、黄色执行中、绿色完成、红色失败）；`MAKE_COLOR=auto` 改为按终端自动检测，`MAKE_COLOR=never` 关闭。
+- 命令的原始输出写入 `build/logs/`；失败时自动显示红色失败进度与日志末尾。
+- `make test` 与 `make hooks` 通过 `--show` 展示中文自测摘要或钩子安装信息；其余目标只显示进度，详情查日志。
+- `make format` 会按 `.clang-format` 重新格式化 `include/`、`src/`、`platform/`、`tests/` 下全部 C/H 源文件并输出进度。
 
 ### 主机自测（无需硬件）
 

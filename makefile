@@ -32,90 +32,180 @@ IDF_ENV := IDF_PATH="$(IDF_PATH)" \
            PATH="$(IDF_TOOLCHAIN):$(dir $(IDF_PYTHON)):$(PATH)"
 
 PORT_FLAG := $(if $(PORT),--port $(PORT),)
+PROGRESS := scripts/make_progress.sh
+LOG_DIR ?= build/logs
+
+FORMAT_FILES := $(shell find include src platform tests -type f \( -name '*.c' -o -name '*.h' \))
+FORMAT_COUNT := $(words $(FORMAT_FILES))
+
+IDF_CONFIGURE := env $(IDF_ENV) $(CMAKE) -G Ninja -B "$(IDF_BUILD_DIR)" \
+	-DIDF_TARGET=$(TARGET) \
+	-DPYTHON="$(IDF_PYTHON)" \
+	-DPYTHON_DEPS_CHECKED=1 \
+	-DESP_PLATFORM=1 \
+	$(LAB_FLAGS)
+IDF_BUILD := env $(IDF_ENV) $(CMAKE) --build "$(IDF_BUILD_DIR)"
 
 .PHONY: all configure build flash upload monitor flash-monitor compiledb hooks host test install format clean distclean help
 
 all: build
+	@$(PROGRESS) step 100 "全部目标完成"
 
 configure:
-	@echo "==> 正在配置 $(TARGET) 纯 C ESP-IDF 构建工程..."
-	$(IDF_ENV) $(CMAKE) -G Ninja -B "$(IDF_BUILD_DIR)" \
-		-DIDF_TARGET=$(TARGET) \
-		-DPYTHON="$(IDF_PYTHON)" \
-		-DPYTHON_DEPS_CHECKED=1 \
-		-DESP_PLATFORM=1 \
-		$(LAB_FLAGS)
+	@$(PROGRESS) step 0 "开始配置 $(TARGET) 构建工程"
+	@$(PROGRESS) step 15 "检查 ESP-IDF 工具链与路径"
+	@if [ ! -d "$(IDF_PATH)" ]; then \
+		$(PROGRESS) fail 15 "未找到 ESP-IDF 目录：$(IDF_PATH)"; \
+	fi
+	@$(PROGRESS) run 30 "正在生成 $(TARGET) 构建配置" "$(LOG_DIR)/configure-$(TARGET).log" -- \
+		$(IDF_CONFIGURE)
+	@$(PROGRESS) step 100 "构建配置完成"
 
-build: configure
-	@echo "==> 正在编译 $(TARGET) 纯 C ESP-IDF 固件..."
-	$(IDF_ENV) $(CMAKE) --build "$(IDF_BUILD_DIR)"
+build:
+	@$(PROGRESS) step 0 "开始构建 $(TARGET) 固件"
+	@$(PROGRESS) step 10 "检查 ESP-IDF 工具链与路径"
+	@if [ ! -d "$(IDF_PATH)" ]; then \
+		$(PROGRESS) fail 10 "未找到 ESP-IDF 目录：$(IDF_PATH)"; \
+	fi
+	@$(PROGRESS) run 20 "正在生成 $(TARGET) 构建配置" "$(LOG_DIR)/configure-$(TARGET).log" -- \
+		$(IDF_CONFIGURE)
+	@$(PROGRESS) step 35 "构建配置已就绪"
+	@$(PROGRESS) run 45 "正在编译 $(TARGET) 固件与引导程序" "$(LOG_DIR)/build-$(TARGET).log" -- \
+		$(IDF_BUILD)
 	@if [ -f "$(IDF_BUILD_DIR)/compile_commands.json" ]; then \
 		ln -sf "$(IDF_BUILD_DIR)/compile_commands.json" compile_commands.json; \
 	fi
-	@echo "==> 固件构建完成: $(IDF_BUILD_DIR)/NezhaCyberWifiSec.bin"
+	@$(PROGRESS) step 80 "正在校验固件产物"
+	@if [ ! -f "$(IDF_BUILD_DIR)/NezhaCyberWifiSec.bin" ]; then \
+		$(PROGRESS) fail 80 "未找到固件产物：$(IDF_BUILD_DIR)/NezhaCyberWifiSec.bin"; \
+	fi
+	@$(PROGRESS) step 100 "固件构建完成：$(IDF_BUILD_DIR)/NezhaCyberWifiSec.bin"
 
 flash: upload
+	@$(PROGRESS) step 100 "烧录目标完成"
 
 upload: build
-	@echo "==> 正在向 $(TARGET) 烧录固件（波特率 $(FLASH_BAUD)）..."
-	$(IDF_ENV) "$(IDF_PYTHON)" -m esptool --chip $(TARGET) $(PORT_FLAG) --baud $(FLASH_BAUD) \
+	@$(PROGRESS) step 0 "开始烧录 $(TARGET) 固件"
+	@$(PROGRESS) step 10 "检查串口与固件产物"
+	@if [ -z "$(PORT)" ]; then \
+		$(PROGRESS) fail 10 "未指定串口设备，例如：make upload PORT=/dev/cu.usbmodem1101"; \
+	fi
+	@if [ ! -f "$(IDF_BUILD_DIR)/NezhaCyberWifiSec.bin" ]; then \
+		$(PROGRESS) fail 10 "未找到固件产物：$(IDF_BUILD_DIR)/NezhaCyberWifiSec.bin"; \
+	fi
+	@$(PROGRESS) run 25 "正在写入引导程序、分区表与固件" "$(LOG_DIR)/upload-$(TARGET).log" -- \
+		env $(IDF_ENV) "$(IDF_PYTHON)" -m esptool --chip $(TARGET) $(PORT_FLAG) --baud $(FLASH_BAUD) \
 		--before default-reset --after hard-reset write-flash -z \
 		--flash-mode dio --flash-freq 80m --flash-size 8MB \
 		0x0 "$(IDF_BUILD_DIR)/bootloader/bootloader.bin" \
 		0x8000 "$(IDF_BUILD_DIR)/partition_table/partition-table.bin" \
 		0x10000 "$(IDF_BUILD_DIR)/NezhaCyberWifiSec.bin"
+	@$(PROGRESS) step 100 "固件烧录完成"
 
 monitor:
-	@echo "==> 正在打开串口监视器（波特率 $(BAUD)）..."
+	@$(PROGRESS) step 0 "检查串口参数"
 	@if [ -z "$(PORT)" ]; then \
-		echo "请指定串口设备，例如：make monitor PORT=/dev/cu.usbmodem1101"; \
-		exit 1; \
+		$(PROGRESS) fail 0 "未指定串口设备，例如：make monitor PORT=/dev/cu.usbmodem1101"; \
 	fi
-	$(IDF_ENV) "$(IDF_PYTHON)" -m serial.tools.miniterm "$(PORT)" "$(BAUD)"
+	@$(PROGRESS) step 50 "串口监视器正在运行（按 Ctrl+] 退出）"
+	@if env $(IDF_ENV) "$(IDF_PYTHON)" -m serial.tools.miniterm "$(PORT)" "$(BAUD)"; then \
+		$(PROGRESS) step 100 "串口监视器已退出"; \
+	else \
+		status=$$?; \
+		$(PROGRESS) fail 50 "串口监视器异常退出"; \
+		exit $$status; \
+	fi
 
 flash-monitor: upload monitor
+	@$(PROGRESS) step 100 "烧录与监视流程完成"
 
-compiledb: configure
-	@echo "==> 已刷新 $(TARGET) 编译数据库 compile_commands.json"
-	ln -sf "$(IDF_BUILD_DIR)/compile_commands.json" compile_commands.json
+compiledb:
+	@$(PROGRESS) step 0 "开始刷新编译数据库"
+	@$(PROGRESS) step 15 "检查 ESP-IDF 工具链与路径"
+	@if [ ! -d "$(IDF_PATH)" ]; then \
+		$(PROGRESS) fail 15 "未找到 ESP-IDF 目录：$(IDF_PATH)"; \
+	fi
+	@$(PROGRESS) run 30 "正在生成 $(TARGET) 构建配置" "$(LOG_DIR)/compiledb-$(TARGET).log" -- \
+		$(IDF_CONFIGURE)
+	@$(PROGRESS) step 70 "正在更新 compile_commands.json 链接"
+	@ln -sf "$(IDF_BUILD_DIR)/compile_commands.json" compile_commands.json
+	@$(PROGRESS) step 100 "编译数据库已刷新：compile_commands.json"
 
 hooks:
-	@echo "==> 正在安装并激活项目 Git 钩子（.githooks）..."
-	bash .githooks/install-hooks.sh
+	@$(PROGRESS) step 0 "开始安装 Git 钩子"
+	@$(PROGRESS) run --show 40 "正在写入钩子配置并设置权限" "$(LOG_DIR)/hooks.log" -- \
+		bash .githooks/install-hooks.sh
+	@$(PROGRESS) step 100 "Git 钩子安装完成"
 
 host:
-	@echo "==> 正在编译宿主机纯 C11 可执行文件（$(PRESET)）..."
-	$(CMAKE) --preset $(PRESET)
-	$(CMAKE) --build --preset $(PRESET)
+	@$(PROGRESS) step 0 "开始编译宿主机 C11 程序（$(PRESET)）"
+	@$(PROGRESS) step 15 "检查宿主机 CMake 预设"
+	@$(PROGRESS) run 30 "正在生成宿主机构建文件" "$(LOG_DIR)/host-configure-$(PRESET).log" -- \
+		$(CMAKE) --preset $(PRESET)
+	@$(PROGRESS) step 45 "宿主机构建文件已生成"
+	@$(PROGRESS) run 55 "正在编译宿主机测试程序" "$(LOG_DIR)/host-build-$(PRESET).log" -- \
+		$(CMAKE) --build --preset $(PRESET)
+	@$(PROGRESS) step 100 "宿主机 C11 程序编译完成"
+
+test:
+	@$(PROGRESS) step 0 "开始运行宿主机纯 C11 自测"
+	@$(PROGRESS) step 10 "检查宿主机 CMake 预设"
+	@$(PROGRESS) run 20 "正在生成宿主机构建文件" "$(LOG_DIR)/test-configure-$(PRESET).log" -- \
+		$(CMAKE) --preset $(PRESET)
+	@$(PROGRESS) step 40 "宿主机构建文件已生成"
+	@$(PROGRESS) run 50 "正在编译宿主机测试程序" "$(LOG_DIR)/test-build-$(PRESET).log" -- \
+		$(CMAKE) --build --preset $(PRESET)
+	@$(PROGRESS) step 70 "宿主机测试程序编译完成"
+	@$(PROGRESS) run --show 80 "正在执行宿主机 C11 自测" "$(LOG_DIR)/test-$(PRESET).log" -- \
+		./build/$(PRESET)/bin/nezha_cyber_wifisec
+	@$(PROGRESS) step 100 "宿主机自测全部通过"
 
 format:
-	@echo "==> 正在使用 clang-format 格式化全部 C/H 源码..."
-	$(CLANG_FORMAT) --style=file -i $$(find include src platform tests -type f \( -name '*.c' -o -name '*.h' \))
-	@echo "==> 格式化完成"
-
-test: host
-	@echo "==> 正在运行宿主机纯 C 测试程序..."
-	./build/$(PRESET)/bin/nezha_cyber_wifisec
+	@$(PROGRESS) step 0 "开始格式化 C/H 源码"
+	@$(PROGRESS) step 20 "共找到 $(FORMAT_COUNT) 个 C/H 源文件"
+	@$(PROGRESS) run 40 "正在按 .clang-format 规则格式化源码" "$(LOG_DIR)/format.log" -- \
+		$(CLANG_FORMAT) --style=file -i $(FORMAT_FILES)
+	@$(PROGRESS) step 100 "全部 C/H 源码格式化完成"
 
 install:
-	@echo "==> 正在安装宿主机发布版程序至 $(PREFIX)..."
-	$(CMAKE) --preset release
-	$(CMAKE) --build --preset release
-	$(CMAKE) --install build/release --prefix $(PREFIX)
+	@$(PROGRESS) step 0 "开始安装宿主机发布版程序至 $(PREFIX)"
+	@$(PROGRESS) step 10 "检查安装参数"
+	@$(PROGRESS) run 20 "正在生成 release 构建文件" "$(LOG_DIR)/install-configure.log" -- \
+		$(CMAKE) --preset release
+	@$(PROGRESS) step 35 "release 构建文件已生成"
+	@$(PROGRESS) run 45 "正在编译 release 程序" "$(LOG_DIR)/install-build.log" -- \
+		$(CMAKE) --build --preset release
+	@$(PROGRESS) step 70 "release 程序编译完成"
+	@$(PROGRESS) run 80 "正在安装程序至 $(PREFIX)" "$(LOG_DIR)/install-install.log" -- \
+		$(CMAKE) --install build/release --prefix "$(PREFIX)"
+	@$(PROGRESS) step 100 "宿主机发布版程序安装完成"
 
 clean:
-	@echo "==> 正在清理编译中间产物..."
-	rm -rf "$(IDF_BUILD_DIR)" build/debug build/release
+	@$(PROGRESS) step 0 "开始清理构建产物"
+	@$(PROGRESS) step 25 "正在删除 ESP-IDF 构建目录：$(IDF_BUILD_DIR)"
+	@rm -rf "$(IDF_BUILD_DIR)"
+	@$(PROGRESS) step 55 "正在删除宿主机 debug 与 release 构建目录"
+	@rm -rf build/debug build/release
+	@$(PROGRESS) step 70 "正在删除宿主机构建日志"
+	@rm -rf "$(LOG_DIR)"
+	@$(PROGRESS) step 100 "构建产物清理完成"
 
 distclean:
-	@echo "==> 正在彻底清理 build/、sdkconfig 与 compile_commands.json..."
-	rm -rf build sdkconfig sdkconfig.old compile_commands.json
+	@$(PROGRESS) step 0 "开始彻底清理全部构建产物"
+	@$(PROGRESS) step 30 "正在删除 build 目录与构建日志"
+	@rm -rf build
+	@$(PROGRESS) step 60 "正在删除 sdkconfig 与编译数据库"
+	@rm -rf sdkconfig sdkconfig.old compile_commands.json
+	@$(PROGRESS) step 100 "彻底清理完成"
 
 help:
+	@$(PROGRESS) step 0 "正在显示构建目标与参数"
 	@echo "哪吒无线安全固件（ESP32-S3 纯 C / ESP-IDF + 宿主机 CMake）"
 	@echo ""
 	@echo "常用命令:"
+	@echo "  make all            默认目标；等价于 make build"
 	@echo "  make build          编译 ESP32-S3 纯 C ESP-IDF 固件（CMake + Ninja）"
+	@echo "  make configure      仅刷新 ESP32-S3 构建配置"
 	@echo "  make flash          烧录固件至 ESP32-S3（别名：upload）"
 	@echo "  make monitor        打开串口监视器（需传入 PORT=/dev/cu.xxx）"
 	@echo "  make flash-monitor  烧录后立即打开串口监视器"
@@ -130,6 +220,12 @@ help:
 	@echo "  make clean          清理构建输出目录"
 	@echo "  make distclean      彻底清理构建目录、sdkconfig 与编译数据库"
 	@echo ""
+	@echo "进度输出:"
+	@echo "  所有目标都显示彩色中文进度：[百分比 / 100%] [当前动作]"
+	@echo "  详细输出保存在 $(LOG_DIR)/；失败时自动显示日志末尾"
+	@echo "  颜色默认开启；MAKE_COLOR=auto 自动检测终端，MAKE_COLOR=never 关闭"
+	@echo ""
 	@echo "可覆盖参数:"
 	@echo "  TARGET=$(TARGET)  PORT=<串口设备>  BAUD=$(BAUD)  PRESET=debug|release  PREFIX=$(PREFIX)"
 	@echo "  LAB_ENABLE=0|1  ACTIVE_TX=0|1  RAW_DEAUTH=0|1  IDF_BUILD_DIR=$(IDF_BUILD_DIR)"
+	@$(PROGRESS) step 100 "帮助显示完成"

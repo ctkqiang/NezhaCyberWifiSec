@@ -9,7 +9,7 @@ int nz_selftest_run(void) {
 
     (void) printf("[1/5] 802.11 管理帧解析与构帧\n");
     nz_test_80211();
-    (void) printf("[2/5] SPSC RX 环与信道调度\n");
+    (void) printf("[2/5] 接收环与信道调度\n");
     nz_test_ring_hopper();
     (void) printf("[3/5] 允许清单、门控与预算\n");
     nz_test_lab();
@@ -18,11 +18,11 @@ int nz_selftest_run(void) {
     (void) printf("[5/5] 隔离控制接口\n");
     nz_test_control();
 
-    (void) printf("总计: %d 项检查, %d 项失败\n", nz_test_checks, nz_test_failures);
+    (void) printf("总计：%d 项检查，%d 项失败\n", nz_test_checks, nz_test_failures);
     if (nz_test_failures == 0) {
-        (void) printf("结果: PASS\n");
+        (void) printf("结果：通过\n");
         return 0;
     }
-    (void) printf("结果: FAIL\n");
+    (void) printf("结果：失败\n");
     return 1;
 }
