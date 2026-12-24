@@ -1,10 +1,9 @@
 #ifndef NEZHA_CYBER_WIFISEC_H
 #define NEZHA_CYBER_WIFISEC_H
 
-/* 哪吒无线安全核心初始化入口 */
-void nezha_wifisec_init(void);
+#define NEZHA_WIFISEC_VERSION "0.2.0"
 
-/* 哪吒无线安全主循环调度钩子 */
+void nezha_wifisec_init(void);
 void nezha_wifisec_loop(void);
 
-#endif /* NEZHA_CYBER_WIFISEC_H */
+#endif

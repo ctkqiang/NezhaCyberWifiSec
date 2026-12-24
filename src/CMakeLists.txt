@@ -1,7 +1,20 @@
-# ESP-IDF 核心组件注册（纯 C 源码）
+set(NEZHA_IDF_SOURCES
+    "nezha_cyber_wifisec.c"
+    "nz_types.c"
+    "nz_80211.c"
+    "nz_rx_ring.c"
+    "nz_channel_hopper.c"
+    "nz_lab.c"
+    "nz_lab_allowlist.c"
+    "nz_telemetry.c"
+    "nz_engine.c"
+    "nz_control.c"
+    "../platform/esp32s3_radio.c"
+    "../platform/esp32s3_console.c"
+)
+
 idf_component_register(
-    SRCS
-        "nezha_cyber_wifisec.c"
+    SRCS ${NEZHA_IDF_SOURCES}
     INCLUDE_DIRS
         "../include"
         "../platform"
@@ -10,4 +23,20 @@ idf_component_register(
         esp_event
         esp_netif
         nvs_flash
+        esp_timer
+        esp_driver_uart
 )
+
+if(NEZHA_ENABLE_LAB)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE NEZHA_ENABLE_LAB=1)
+endif()
+
+if(NEZHA_ENABLE_ACTIVE_TX)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE NEZHA_ENABLE_ACTIVE_TX=1)
+endif()
+
+if(NEZHA_ESP32S3_RAW_DEAUTH_BACKEND)
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE NEZHA_ESP32S3_RAW_DEAUTH_BACKEND=1)
+endif()
+
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra)

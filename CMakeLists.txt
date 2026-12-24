@@ -1,16 +1,27 @@
 cmake_minimum_required(VERSION 3.16)
 
+option(NEZHA_ENABLE_LAB "Enable allowlisted 802.11 lab radio operations" OFF)
+option(NEZHA_ENABLE_ACTIVE_TX "Enable gated deauth transmission" OFF)
+option(NEZHA_ESP32S3_RAW_DEAUTH_BACKEND
+       "Declare a vetted ESP-IDF backend that permits raw deauth TX" OFF)
+
+if(NEZHA_ENABLE_ACTIVE_TX AND NOT NEZHA_ENABLE_LAB)
+    message(FATAL_ERROR "NEZHA_ENABLE_ACTIVE_TX requires NEZHA_ENABLE_LAB=ON")
+endif()
+
+if(NEZHA_ESP32S3_RAW_DEAUTH_BACKEND AND NOT NEZHA_ENABLE_ACTIVE_TX)
+    message(FATAL_ERROR "NEZHA_ESP32S3_RAW_DEAUTH_BACKEND requires NEZHA_ENABLE_ACTIVE_TX=ON")
+endif()
+
 if(DEFINED ENV{IDF_PATH})
-    # ESP32-S3 纯 C 固件构建模式（基于 ESP-IDF）
-    set(PROJECT_VER "0.1.0")
+    set(PROJECT_VER "0.2.0")
     list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/src")
     include($ENV{IDF_PATH}/tools/cmake/project.cmake)
     project(NezhaCyberWifiSec)
 else()
-    # 宿主机纯 C11 本地编译与测试模式
     project(NezhaCyberWifiSec
-        VERSION 0.1.0
-        DESCRIPTION "哪吒无线安全审计固件（ESP32-S3 纯 C / ESP-IDF + 宿主机 CMake）"
+        VERSION 0.2.0
+        DESCRIPTION "Nezha wireless security lab firmware for ESP32-S3"
         LANGUAGES C
     )
 
@@ -20,36 +31,57 @@ else()
     set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
     if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
-        set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "构建类型" FORCE)
+        set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Build type" FORCE)
     endif()
+
+    enable_testing()
 
     add_executable(nezha_cyber_wifisec
         src/nezha_cyber_wifisec.c
+        src/nz_types.c
+        src/nz_80211.c
+        src/nz_rx_ring.c
+        src/nz_channel_hopper.c
+        src/nz_lab.c
+        src/nz_lab_allowlist.c
+        src/nz_telemetry.c
+        src/nz_engine.c
+        src/nz_control.c
+        tests/nz_selftest.c
+        tests/test_support.c
+        tests/fake_radio.c
+        tests/test_80211.c
+        tests/test_ring_hopper.c
+        tests/test_lab.c
+        tests/test_engine.c
+        tests/test_control.c
     )
 
     target_include_directories(nezha_cyber_wifisec
         PRIVATE
             "${CMAKE_CURRENT_SOURCE_DIR}/include"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests"
             "${CMAKE_CURRENT_SOURCE_DIR}/platform"
     )
 
-    if(APPLE)
-        target_compile_definitions(nezha_cyber_wifisec PRIVATE NEZHA_PLATFORM_MACOS)
-    elseif(UNIX)
-        target_compile_definitions(nezha_cyber_wifisec PRIVATE NEZHA_PLATFORM_LINUX)
-    elseif(WIN32)
-        target_compile_definitions(nezha_cyber_wifisec PRIVATE NEZHA_PLATFORM_WINDOWS)
-    endif()
+    target_compile_definitions(nezha_cyber_wifisec PRIVATE
+        NEZHA_ENABLE_LAB=1
+        NEZHA_ENABLE_ACTIVE_TX=1
+    )
 
     if(MSVC)
-        target_compile_options(nezha_cyber_wifisec PRIVATE /W4)
+        target_compile_options(nezha_cyber_wifisec PRIVATE /W4 /WX)
     else()
-        target_compile_options(nezha_cyber_wifisec PRIVATE -Wall -Wextra -Wpedantic)
+        target_compile_options(nezha_cyber_wifisec PRIVATE
+            -Wall -Wextra -Wpedantic -Werror -Wshadow
+        )
     endif()
 
     set_target_properties(nezha_cyber_wifisec PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
     )
+
+    add_test(NAME nz_host_selftest COMMAND nezha_cyber_wifisec)
 
     include(GNUInstallDirs)
     install(TARGETS nezha_cyber_wifisec
