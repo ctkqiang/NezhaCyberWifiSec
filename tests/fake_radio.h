@@ -8,37 +8,37 @@
 #include <stdint.h>
 
 typedef struct {
-    nz_rx_ring_t *ring;
-    uint32_t epoch;
-    bool rx_enabled;
-    uint8_t channel;
-    uint32_t now_ms;
+    nz_receive_ring_t *receive_ring;
+    uint32_t session_epoch;
+    bool receive_enabled;
+    uint8_t current_channel;
+    uint32_t current_time_milliseconds;
     nz_result_t set_channel_result;
-    nz_result_t rx_start_result;
-    nz_result_t rx_stop_result;
-    nz_result_t tx_result;
-    uint32_t set_channel_calls;
-    uint32_t rx_start_calls;
-    uint32_t rx_stop_calls;
-    uint32_t tx_calls;
-    uint8_t tx_channel;
-    uint8_t tx_frame[64];
-    size_t tx_len;
+    nz_result_t receive_start_result;
+    nz_result_t receive_stop_result;
+    nz_result_t transmit_result;
+    uint32_t set_channel_call_count;
+    uint32_t receive_start_call_count;
+    uint32_t receive_stop_call_count;
+    uint32_t transmit_call_count;
+    uint8_t transmit_channel;
+    uint8_t transmit_frame_bytes[64];
+    size_t transmit_frame_length;
 } nz_fake_radio_t;
 
-void nz_fake_radio_init(nz_fake_radio_t *fake, nz_radio_t *radio);
+void nz_fake_radio_init(nz_fake_radio_t *fake_radio, nz_radio_t *radio);
 void nz_fake_radio_set_capabilities(nz_radio_t *radio, uint32_t capabilities);
-void nz_fake_radio_advance(nz_fake_radio_t *fake, uint32_t milliseconds);
-bool nz_fake_radio_inject(nz_fake_radio_t *fake,
+void nz_fake_radio_advance_milliseconds(nz_fake_radio_t *fake_radio, uint32_t milliseconds);
+bool nz_fake_radio_inject(nz_fake_radio_t *fake_radio,
                           const uint8_t *frame,
-                          size_t len,
+                          size_t length,
                           int8_t rssi,
-                          uint32_t timestamp_us);
-bool nz_fake_radio_inject_channel(nz_fake_radio_t *fake,
-                                  const uint8_t *frame,
-                                  size_t len,
-                                  int8_t rssi,
-                                  uint32_t timestamp_us,
-                                  uint8_t channel);
+                          uint32_t timestamp_microseconds);
+bool nz_fake_radio_inject_on_channel(nz_fake_radio_t *fake_radio,
+                                     const uint8_t *frame,
+                                     size_t length,
+                                     int8_t rssi,
+                                     uint32_t timestamp_microseconds,
+                                     uint8_t channel);
 
 #endif

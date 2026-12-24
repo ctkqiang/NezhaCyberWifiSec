@@ -2,7 +2,7 @@ set(NEZHA_IDF_SOURCES
     "nezha_cyber_wifisec.c"
     "nz_types.c"
     "nz_80211.c"
-    "nz_rx_ring.c"
+    "nz_receive_ring.c"
     "nz_channel_hopper.c"
     "nz_lab.c"
     "nz_lab_allowlist.c"

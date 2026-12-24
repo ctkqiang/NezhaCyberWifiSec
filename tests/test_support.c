@@ -8,24 +8,24 @@ int nz_test_failures = 0;
 
 const nz_lab_profile_t nz_test_profiles[2] = {
     {
-        .id = "lab-a",
-        .bssid = NZ_MAC_INIT(0x02, 0x00, 0x00, 0x00, 0x00, 0x01),
+        .profile_id = "lab-a",
+        .bssid = NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x01),
         .channel = 6,
         .station_count = 2,
         .stations =
             {
-                NZ_MAC_INIT(0x02, 0x00, 0x00, 0x00, 0x00, 0x11),
-                NZ_MAC_INIT(0x02, 0x00, 0x00, 0x00, 0x00, 0x12),
+                NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x11),
+                NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x12),
             },
     },
     {
-        .id = "lab-b",
-        .bssid = NZ_MAC_INIT(0x02, 0x00, 0x00, 0x00, 0x00, 0x02),
+        .profile_id = "lab-b",
+        .bssid = NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x02),
         .channel = 11,
         .station_count = 1,
         .stations =
             {
-                NZ_MAC_INIT(0x02, 0x00, 0x00, 0x00, 0x00, 0x21),
+                NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x21),
             },
     },
 };
@@ -46,11 +46,11 @@ void nz_test_capture_clear(nz_test_capture_t *capture) {
     capture->data[0] = '\0';
 }
 
-void nz_test_capture_write(void *user, const char *data, size_t len) {
+void nz_test_capture_write(void *user, const char *data, size_t length) {
     nz_test_capture_t *capture = (nz_test_capture_t *) user;
     size_t available;
 
-    if (capture == NULL || data == NULL || len == 0) {
+    if (capture == NULL || data == NULL || length == 0) {
         return;
     }
     if (capture->length >= sizeof(capture->data) - 1u) {
@@ -58,12 +58,12 @@ void nz_test_capture_write(void *user, const char *data, size_t len) {
         return;
     }
     available = sizeof(capture->data) - 1u - capture->length;
-    if (len > available) {
-        len = available;
+    if (length > available) {
+        length = available;
         capture->overflow = true;
     }
-    memcpy(capture->data + capture->length, data, len);
-    capture->length += len;
+    memcpy(capture->data + capture->length, data, length);
+    capture->length += length;
     capture->data[capture->length] = '\0';
 }
 
@@ -74,26 +74,26 @@ bool nz_test_capture_contains(const nz_test_capture_t *capture, const char *text
     return strstr(capture->data, text) != NULL;
 }
 
-size_t nz_test_build_mgmt(uint8_t *out,
-                          size_t capacity,
-                          uint8_t subtype,
-                          const nz_mac_t *da,
-                          const nz_mac_t *sa,
-                          const nz_mac_t *bssid,
-                          uint16_t sequence_number) {
+size_t nz_test_build_management_frame(uint8_t *output,
+                                      size_t capacity,
+                                      uint8_t subtype,
+                                      const nz_mac_address_t *da,
+                                      const nz_mac_address_t *sa,
+                                      const nz_mac_address_t *bssid,
+                                      uint16_t sequence_number) {
     uint16_t sequence_control;
 
-    if (out == NULL || da == NULL || sa == NULL || bssid == NULL ||
-        capacity < NZ_80211_HEADER_LEN) {
+    if (output == NULL || da == NULL || sa == NULL || bssid == NULL ||
+        capacity < NZ_80211_HEADER_LENGTH) {
         return 0;
     }
-    memset(out, 0, NZ_80211_HEADER_LEN);
-    out[0] = (uint8_t) ((subtype & 0x0fu) << 4u);
-    memcpy(out + 4u, da->octets, NZ_MAC_LEN);
-    memcpy(out + 10u, sa->octets, NZ_MAC_LEN);
-    memcpy(out + 16u, bssid->octets, NZ_MAC_LEN);
+    memset(output, 0, NZ_80211_HEADER_LENGTH);
+    output[0] = (uint8_t) ((subtype & 0x0fu) << 4u);
+    memcpy(output + 4u, da->octets, NZ_MAC_ADDRESS_LENGTH);
+    memcpy(output + 10u, sa->octets, NZ_MAC_ADDRESS_LENGTH);
+    memcpy(output + 16u, bssid->octets, NZ_MAC_ADDRESS_LENGTH);
     sequence_control = (uint16_t) ((sequence_number & 0x0fffu) << 4u);
-    out[22] = (uint8_t) (sequence_control & 0xffu);
-    out[23] = (uint8_t) ((sequence_control >> 8u) & 0xffu);
-    return NZ_80211_HEADER_LEN;
+    output[22] = (uint8_t) (sequence_control & 0xffu);
+    output[23] = (uint8_t) ((sequence_control >> 8u) & 0xffu);
+    return NZ_80211_HEADER_LENGTH;
 }

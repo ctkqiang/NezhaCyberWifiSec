@@ -2,53 +2,55 @@
 
 #include <string.h>
 
-static bool nz_lab_clock_reached(uint32_t now_ms, uint32_t deadline_ms) {
-    return (int32_t) (now_ms - deadline_ms) >= 0;
+static bool nz_lab_clock_reached(uint32_t current_time_milliseconds,
+                                 uint32_t deadline_time_milliseconds) {
+    return (int32_t) (current_time_milliseconds - deadline_time_milliseconds) >= 0;
 }
 
 static void nz_lab_lock(nz_lab_t *lab) {
     lab->state = NZ_LAB_LOCKED;
     lab->armed_index = 0;
-    lab->session_started_ms = 0;
-    lab->session_expires_ms = 0;
-    lab->tx_attempts = 0;
-    lab->last_tx_ms = 0;
+    lab->session_started_time_milliseconds = 0;
+    lab->session_expires_time_milliseconds = 0;
+    lab->transmit_attempts = 0;
+    lab->last_transmit_time_milliseconds = 0;
 }
 
-static bool nz_lab_expire_if_due(nz_lab_t *lab, uint32_t now_ms) {
+static bool nz_lab_expire_if_due(nz_lab_t *lab, uint32_t current_time_milliseconds) {
     if (lab->state == NZ_LAB_LOCKED) {
         return false;
     }
-    if (!nz_lab_clock_reached(now_ms, lab->session_expires_ms)) {
+    if (!nz_lab_clock_reached(current_time_milliseconds, lab->session_expires_time_milliseconds)) {
         return false;
     }
     nz_lab_lock(lab);
     return true;
 }
 
-static bool nz_lab_id_char_ok(char value) {
-    return (value >= 'a' && value <= 'z') || (value >= '0' && value <= '9') || value == '_' ||
-           value == '-';
+static bool nz_lab_profile_id_character_valid(char character) {
+    return (character >= 'a' && character <= 'z') || (character >= '0' && character <= '9') ||
+           character == '_' || character == '-';
 }
 
-static bool nz_lab_id_valid(const char *id) {
+static bool nz_lab_profile_id_valid(const char *profile_id) {
     size_t length = 0;
 
-    if (id == NULL) {
+    if (profile_id == NULL) {
         return false;
     }
-    while (length < NZ_LAB_ID_SIZE && id[length] != '\0') {
-        if (!nz_lab_id_char_ok(id[length])) {
+    while (length < NZ_LAB_PROFILE_ID_SIZE && profile_id[length] != '\0') {
+        if (!nz_lab_profile_id_character_valid(profile_id[length])) {
             return false;
         }
         ++length;
     }
-    return length > 0 && length <= NZ_LAB_ID_MAX;
+    return length > 0 && length <= NZ_LAB_PROFILE_ID_MAX_LENGTH;
 }
 
-static bool nz_lab_station_allowed(const nz_lab_profile_t *profile, const nz_mac_t *station) {
-    for (uint8_t i = 0; i < profile->station_count; ++i) {
-        if (nz_mac_equal(&profile->stations[i], station)) {
+static bool nz_lab_station_allowed(const nz_lab_profile_t *profile,
+                                   const nz_mac_address_t *station) {
+    for (uint8_t station_index = 0; station_index < profile->station_count; ++station_index) {
+        if (nz_mac_address_equal(&profile->stations[station_index], station)) {
             return true;
         }
     }
@@ -63,37 +65,40 @@ nz_result_t nz_lab_validate_profiles(const nz_lab_profile_t *profiles, size_t co
         return NZ_ERR_INVALID_PROFILE;
     }
 
-    for (size_t i = 0; i < count; ++i) {
-        const nz_lab_profile_t *profile = &profiles[i];
+    for (size_t profile_index = 0; profile_index < count; ++profile_index) {
+        const nz_lab_profile_t *profile = &profiles[profile_index];
 
-        if (!nz_lab_id_valid(profile->id)) {
+        if (!nz_lab_profile_id_valid(profile->profile_id)) {
             return NZ_ERR_INVALID_PROFILE;
         }
         if (profile->channel < NZ_LAB_CHANNEL_MIN || profile->channel > NZ_LAB_CHANNEL_MAX) {
             return NZ_ERR_INVALID_PROFILE;
         }
-        if (!nz_mac_is_unicast(&profile->bssid)) {
+        if (!nz_mac_address_is_unicast(&profile->bssid)) {
             return NZ_ERR_INVALID_PROFILE;
         }
         if (profile->station_count == 0 || profile->station_count > NZ_LAB_MAX_STATIONS) {
             return NZ_ERR_INVALID_PROFILE;
         }
 
-        for (size_t previous = 0; previous < i; ++previous) {
-            if (strcmp(profile->id, profiles[previous].id) == 0 ||
-                nz_mac_equal(&profile->bssid, &profiles[previous].bssid)) {
+        for (size_t previous_profile_index = 0; previous_profile_index < profile_index;
+             ++previous_profile_index) {
+            if (strcmp(profile->profile_id, profiles[previous_profile_index].profile_id) == 0 ||
+                nz_mac_address_equal(&profile->bssid, &profiles[previous_profile_index].bssid)) {
                 return NZ_ERR_INVALID_PROFILE;
             }
         }
 
         for (uint8_t station_index = 0; station_index < profile->station_count; ++station_index) {
-            const nz_mac_t *station = &profile->stations[station_index];
+            const nz_mac_address_t *station = &profile->stations[station_index];
 
-            if (!nz_mac_is_unicast(station) || nz_mac_equal(station, &profile->bssid)) {
+            if (!nz_mac_address_is_unicast(station) ||
+                nz_mac_address_equal(station, &profile->bssid)) {
                 return NZ_ERR_INVALID_PROFILE;
             }
-            for (uint8_t previous = 0; previous < station_index; ++previous) {
-                if (nz_mac_equal(station, &profile->stations[previous])) {
+            for (uint8_t previous_station_index = 0; previous_station_index < station_index;
+                 ++previous_station_index) {
+                if (nz_mac_address_equal(station, &profile->stations[previous_station_index])) {
                     return NZ_ERR_INVALID_PROFILE;
                 }
             }
@@ -124,16 +129,16 @@ nz_result_t nz_lab_init(nz_lab_t *lab, const nz_lab_profile_t *profiles, size_t 
 
 const nz_lab_profile_t *nz_lab_profile_find(const nz_lab_t *lab,
                                             const char *profile_id,
-                                            size_t *out_index) {
+                                            size_t *index_output) {
     if (lab == NULL || profile_id == NULL || lab->profiles == NULL) {
         return NULL;
     }
-    for (size_t i = 0; i < lab->profile_count; ++i) {
-        if (strcmp(lab->profiles[i].id, profile_id) == 0) {
-            if (out_index != NULL) {
-                *out_index = i;
+    for (size_t profile_index = 0; profile_index < lab->profile_count; ++profile_index) {
+        if (strcmp(lab->profiles[profile_index].profile_id, profile_id) == 0) {
+            if (index_output != NULL) {
+                *index_output = profile_index;
             }
-            return &lab->profiles[i];
+            return &lab->profiles[profile_index];
         }
     }
     return NULL;
@@ -147,7 +152,7 @@ const nz_lab_profile_t *nz_lab_armed_profile(const nz_lab_t *lab) {
     return &lab->profiles[lab->armed_index];
 }
 
-nz_result_t nz_lab_begin_survey(nz_lab_t *lab, uint32_t now_ms) {
+nz_result_t nz_lab_begin_survey(nz_lab_t *lab, uint32_t current_time_milliseconds) {
     if (lab == NULL) {
         return NZ_ERR_INVALID_ARG;
     }
@@ -155,7 +160,7 @@ nz_result_t nz_lab_begin_survey(nz_lab_t *lab, uint32_t now_ms) {
         return NZ_ERR_UNSUPPORTED;
     }
 
-    (void) nz_lab_expire_if_due(lab, now_ms);
+    (void) nz_lab_expire_if_due(lab, current_time_milliseconds);
     if (lab->state != NZ_LAB_LOCKED) {
         return NZ_ERR_STATE;
     }
@@ -165,17 +170,18 @@ nz_result_t nz_lab_begin_survey(nz_lab_t *lab, uint32_t now_ms) {
 
     lab->state = NZ_LAB_SURVEY;
     lab->armed_index = 0;
-    lab->session_started_ms = now_ms;
-    lab->session_expires_ms = now_ms + (uint32_t) NZ_LAB_ARM_TTL_MS;
-    lab->tx_attempts = 0;
-    lab->last_tx_ms = 0;
+    lab->session_started_time_milliseconds = current_time_milliseconds;
+    lab->session_expires_time_milliseconds =
+        current_time_milliseconds + (uint32_t) NZ_LAB_ARM_DURATION_MILLISECONDS;
+    lab->transmit_attempts = 0;
+    lab->last_transmit_time_milliseconds = 0;
     return NZ_OK;
 }
 
 nz_result_t nz_lab_arm(nz_lab_t *lab,
                        const char *profile_id,
-                       const nz_mac_t *confirm_bssid,
-                       uint32_t now_ms) {
+                       const nz_mac_address_t *confirm_bssid,
+                       uint32_t current_time_milliseconds) {
     const nz_lab_profile_t *profile;
     size_t index = 0;
 
@@ -186,7 +192,7 @@ nz_result_t nz_lab_arm(nz_lab_t *lab,
         return NZ_ERR_UNSUPPORTED;
     }
 
-    (void) nz_lab_expire_if_due(lab, now_ms);
+    (void) nz_lab_expire_if_due(lab, current_time_milliseconds);
     if (lab->state != NZ_LAB_LOCKED) {
         return NZ_ERR_STATE;
     }
@@ -194,16 +200,17 @@ nz_result_t nz_lab_arm(nz_lab_t *lab,
     if (profile == NULL) {
         return NZ_ERR_NOT_FOUND;
     }
-    if (!nz_mac_equal(&profile->bssid, confirm_bssid)) {
+    if (!nz_mac_address_equal(&profile->bssid, confirm_bssid)) {
         return NZ_ERR_DENIED;
     }
 
     lab->state = NZ_LAB_ARMED;
     lab->armed_index = index;
-    lab->session_started_ms = now_ms;
-    lab->session_expires_ms = now_ms + (uint32_t) NZ_LAB_ARM_TTL_MS;
-    lab->tx_attempts = 0;
-    lab->last_tx_ms = 0;
+    lab->session_started_time_milliseconds = current_time_milliseconds;
+    lab->session_expires_time_milliseconds =
+        current_time_milliseconds + (uint32_t) NZ_LAB_ARM_DURATION_MILLISECONDS;
+    lab->transmit_attempts = 0;
+    lab->last_transmit_time_milliseconds = 0;
     return NZ_OK;
 }
 
@@ -214,34 +221,37 @@ void nz_lab_disarm(nz_lab_t *lab) {
     nz_lab_lock(lab);
 }
 
-bool nz_lab_tick(nz_lab_t *lab, uint32_t now_ms) {
+bool nz_lab_tick(nz_lab_t *lab, uint32_t current_time_milliseconds) {
     if (lab == NULL) {
         return false;
     }
-    return nz_lab_expire_if_due(lab, now_ms);
+    return nz_lab_expire_if_due(lab, current_time_milliseconds);
 }
 
-size_t nz_lab_collect_channels(const nz_lab_t *lab, uint8_t *out, size_t capacity) {
-    size_t count = 0;
+size_t nz_lab_collect_channels(const nz_lab_t *lab, uint8_t *output, size_t capacity) {
+    size_t unique_channel_count = 0;
 
-    if (lab == NULL || out == NULL || lab->profiles == NULL) {
+    if (lab == NULL || output == NULL || lab->profiles == NULL) {
         return 0;
     }
-    for (size_t i = 0; i < lab->profile_count && count < capacity; ++i) {
-        const uint8_t channel = lab->profiles[i].channel;
+    for (size_t profile_index = 0;
+         profile_index < lab->profile_count && unique_channel_count < capacity;
+         ++profile_index) {
+        const uint8_t channel = lab->profiles[profile_index].channel;
         bool duplicate = false;
 
-        for (size_t existing = 0; existing < count; ++existing) {
-            if (out[existing] == channel) {
+        for (size_t existing_channel_index = 0; existing_channel_index < unique_channel_count;
+             ++existing_channel_index) {
+            if (output[existing_channel_index] == channel) {
                 duplicate = true;
                 break;
             }
         }
         if (!duplicate) {
-            out[count++] = channel;
+            output[unique_channel_count++] = channel;
         }
     }
-    return count;
+    return unique_channel_count;
 }
 
 int nz_lab_match_profile(const nz_lab_t *lab, const nz_80211_view_t *view) {
@@ -252,34 +262,34 @@ int nz_lab_match_profile(const nz_lab_t *lab, const nz_80211_view_t *view) {
 
     if (lab->state == NZ_LAB_ARMED) {
         if (lab->armed_index < lab->profile_count &&
-            nz_mac_equal(&lab->profiles[lab->armed_index].bssid, &view->addr3)) {
+            nz_mac_address_equal(&lab->profiles[lab->armed_index].bssid, &view->bssid)) {
             return (int) lab->armed_index;
         }
         return -1;
     }
 
     if (lab->state == NZ_LAB_SURVEY) {
-        for (size_t i = 0; i < lab->profile_count; ++i) {
-            if (nz_mac_equal(&lab->profiles[i].bssid, &view->addr3)) {
-                return (int) i;
+        for (size_t profile_index = 0; profile_index < lab->profile_count; ++profile_index) {
+            if (nz_mac_address_equal(&lab->profiles[profile_index].bssid, &view->bssid)) {
+                return (int) profile_index;
             }
         }
     }
     return -1;
 }
 
-uint32_t nz_lab_remaining_ms(const nz_lab_t *lab, uint32_t now_ms) {
+uint32_t nz_lab_remaining_milliseconds(const nz_lab_t *lab, uint32_t current_time_milliseconds) {
     if (lab == NULL || lab->state == NZ_LAB_LOCKED ||
-        nz_lab_clock_reached(now_ms, lab->session_expires_ms)) {
+        nz_lab_clock_reached(current_time_milliseconds, lab->session_expires_time_milliseconds)) {
         return 0;
     }
-    return lab->session_expires_ms - now_ms;
+    return lab->session_expires_time_milliseconds - current_time_milliseconds;
 }
 
 nz_result_t nz_lab_authorize_deauth(nz_lab_t *lab,
                                     const uint8_t *frame,
-                                    size_t len,
-                                    uint32_t now_ms) {
+                                    size_t length,
+                                    uint32_t current_time_milliseconds) {
     const nz_lab_profile_t *profile;
     nz_80211_view_t view;
     uint16_t reason = 0;
@@ -294,16 +304,16 @@ nz_result_t nz_lab_authorize_deauth(nz_lab_t *lab,
     if (lab->state != NZ_LAB_ARMED) {
         return NZ_ERR_STATE;
     }
-    if (nz_lab_expire_if_due(lab, now_ms)) {
+    if (nz_lab_expire_if_due(lab, current_time_milliseconds)) {
         return NZ_ERR_EXPIRED;
     }
 
-    if (len != (size_t) NZ_80211_DEAUTH_FRAME_LEN || frame[0] != 0xC0u || frame[1] != 0x00u) {
+    if (length != (size_t) NZ_80211_DEAUTH_FRAME_LENGTH || frame[0] != 0xC0u || frame[1] != 0x00u) {
         return NZ_ERR_INVALID_FRAME;
     }
-    result = nz_80211_parse_mgmt(frame, len, &view);
+    result = nz_80211_parse_management_frame(frame, length, &view);
     if (result != NZ_OK || !nz_80211_view_is_deauth(&view) || view.fragment_number != 0 ||
-        view.body_len != 2u) {
+        view.body_length != 2u) {
         return NZ_ERR_INVALID_FRAME;
     }
     result = nz_80211_deauth_reason(&view, &reason);
@@ -315,22 +325,23 @@ nz_result_t nz_lab_authorize_deauth(nz_lab_t *lab,
     if (profile == NULL) {
         return NZ_ERR_STATE;
     }
-    if (!nz_mac_equal(&view.addr2, &profile->bssid) ||
-        !nz_mac_equal(&view.addr3, &profile->bssid)) {
+    if (!nz_mac_address_equal(&view.source_address, &profile->bssid) ||
+        !nz_mac_address_equal(&view.bssid, &profile->bssid)) {
         return NZ_ERR_DENIED;
     }
-    if (!nz_lab_station_allowed(profile, &view.addr1)) {
+    if (!nz_lab_station_allowed(profile, &view.destination_address)) {
         return NZ_ERR_DENIED;
     }
-    if (lab->tx_attempts >= (uint32_t) NZ_TX_SESSION_BUDGET) {
+    if (lab->transmit_attempts >= (uint32_t) NZ_TRANSMIT_SESSION_BUDGET) {
         return NZ_ERR_BUDGET;
     }
-    if (lab->tx_attempts > 0 &&
-        (uint32_t) (now_ms - lab->last_tx_ms) < (uint32_t) NZ_TX_MIN_INTERVAL_MS) {
+    if (lab->transmit_attempts > 0 &&
+        (uint32_t) (current_time_milliseconds - lab->last_transmit_time_milliseconds) <
+            (uint32_t) NZ_TRANSMIT_MINIMUM_INTERVAL_MILLISECONDS) {
         return NZ_ERR_RATE_LIMIT;
     }
 
-    ++lab->tx_attempts;
-    lab->last_tx_ms = now_ms;
+    ++lab->transmit_attempts;
+    lab->last_transmit_time_milliseconds = current_time_milliseconds;
     return NZ_OK;
 }

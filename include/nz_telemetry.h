@@ -6,15 +6,15 @@
 #include "nz_types.h"
 
 typedef struct {
-    void (*write)(void *user, const char *data, size_t len);
+    void (*write)(void *user, const char *data, size_t length);
     void *user;
 } nz_telemetry_t;
 
 typedef struct {
     const char *profile_id;
-    uint32_t timestamp_us;
-    uint16_t wire_len;
-    uint16_t captured_len;
+    uint32_t timestamp_microseconds;
+    uint16_t wire_length;
+    uint16_t captured_length;
     int8_t rssi;
     uint8_t channel;
     bool truncated;
@@ -22,7 +22,7 @@ typedef struct {
 } nz_telemetry_frame_t;
 
 void nz_telemetry_init(nz_telemetry_t *telemetry,
-                       void (*write)(void *user, const char *data, size_t len),
+                       void (*write)(void *user, const char *data, size_t length),
                        void *user);
 void nz_telemetry_emit_frame(const nz_telemetry_t *telemetry, const nz_telemetry_frame_t *frame);
 void nz_telemetry_emit_channel(const nz_telemetry_t *telemetry, uint8_t channel);

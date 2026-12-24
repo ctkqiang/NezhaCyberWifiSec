@@ -2,162 +2,165 @@
 
 #include "fake_radio.h"
 #include "nz_channel_hopper.h"
-#include "nz_rx_ring.h"
+#include "nz_receive_ring.h"
 #include "test_support.h"
 
 #include <string.h>
 
-static nz_rx_ring_t s_ring;
+static nz_receive_ring_t s_receive_ring;
 
-static void test_ring_order_and_stats(void) {
-    nz_rx_meta_t meta;
-    nz_rx_ring_stats_t stats;
-    const nz_rx_slot_t *slot;
+static void test_receive_ring_order_and_statistics(void) {
+    nz_receive_metadata_t metadata;
+    nz_receive_ring_statistics_t statistics;
+    const nz_receive_slot_t *receive_slot;
     uint8_t frame[16] = {0};
 
-    memset(&s_ring, 0x5a, sizeof(s_ring));
-    nz_rx_ring_init(&s_ring);
-    nz_rx_ring_get_stats(&s_ring, &stats);
-    NZ_CHECK_EQ_INT(stats.capacity, NZ_RX_SLOT_COUNT);
-    NZ_CHECK_EQ_INT(stats.used, 0);
-    NZ_CHECK_EQ_INT(stats.produced, 0);
-    NZ_CHECK_EQ_INT(stats.dropped, 0);
-    NZ_CHECK_EQ_INT(stats.truncated, 0);
-    NZ_CHECK(nz_rx_ring_peek(&s_ring) == NULL);
-    NZ_CHECK_EQ_INT(nz_rx_ring_count(&s_ring), 0);
-    nz_rx_ring_pop(&s_ring);
+    memset(&s_receive_ring, 0x5a, sizeof(s_receive_ring));
+    nz_receive_ring_init(&s_receive_ring);
+    nz_receive_ring_get_statistics(&s_receive_ring, &statistics);
+    NZ_CHECK_EQ_INT(statistics.capacity, NZ_RECEIVE_SLOT_COUNT);
+    NZ_CHECK_EQ_INT(statistics.used_slot_count, 0);
+    NZ_CHECK_EQ_INT(statistics.enqueued_frame_count, 0);
+    NZ_CHECK_EQ_INT(statistics.dropped_frame_count, 0);
+    NZ_CHECK_EQ_INT(statistics.truncated_frame_count, 0);
+    NZ_CHECK(nz_receive_ring_peek(&s_receive_ring) == NULL);
+    NZ_CHECK_EQ_INT(nz_receive_ring_count(&s_receive_ring), 0);
+    nz_receive_ring_pop(&s_receive_ring);
 
-    memset(&meta, 0, sizeof(meta));
-    meta.session_epoch = 77;
-    meta.timestamp_us = 123456;
-    meta.rssi = -61;
-    meta.channel = 6;
-    meta.wire_len = 0xffff;
-    meta.captured_len = 0xffff;
-    meta.truncated = 99;
+    memset(&metadata, 0, sizeof(metadata));
+    metadata.session_epoch = 77;
+    metadata.timestamp_microseconds = 123456;
+    metadata.rssi = -61;
+    metadata.channel = 6;
+    metadata.wire_length = 0xffff;
+    metadata.captured_length = 0xffff;
+    metadata.truncated = 99;
 
     frame[0] = 0xc0;
     frame[1] = 0x00;
     frame[2] = 0xaa;
-    NZ_CHECK(nz_rx_ring_push(&s_ring, &meta, frame, 9));
-    slot = nz_rx_ring_peek(&s_ring);
-    NZ_CHECK(slot != NULL);
-    if (slot != NULL) {
-        NZ_CHECK_EQ_INT(slot->meta.session_epoch, 77);
-        NZ_CHECK_EQ_INT(slot->meta.timestamp_us, 123456);
-        NZ_CHECK_EQ_INT(slot->meta.rssi, -61);
-        NZ_CHECK_EQ_INT(slot->meta.channel, 6);
-        NZ_CHECK_EQ_INT(slot->meta.wire_len, 9);
-        NZ_CHECK_EQ_INT(slot->meta.captured_len, 9);
-        NZ_CHECK_EQ_INT(slot->meta.truncated, 0);
-        NZ_CHECK(memcmp(slot->data, frame, 9) == 0);
+    NZ_CHECK(nz_receive_ring_push(&s_receive_ring, &metadata, frame, 9));
+    receive_slot = nz_receive_ring_peek(&s_receive_ring);
+    NZ_CHECK(receive_slot != NULL);
+    if (receive_slot != NULL) {
+        NZ_CHECK_EQ_INT(receive_slot->metadata.session_epoch, 77);
+        NZ_CHECK_EQ_INT(receive_slot->metadata.timestamp_microseconds, 123456);
+        NZ_CHECK_EQ_INT(receive_slot->metadata.rssi, -61);
+        NZ_CHECK_EQ_INT(receive_slot->metadata.channel, 6);
+        NZ_CHECK_EQ_INT(receive_slot->metadata.wire_length, 9);
+        NZ_CHECK_EQ_INT(receive_slot->metadata.captured_length, 9);
+        NZ_CHECK_EQ_INT(receive_slot->metadata.truncated, 0);
+        NZ_CHECK(memcmp(receive_slot->frame_bytes, frame, 9) == 0);
     }
-    NZ_CHECK_EQ_INT(nz_rx_ring_count(&s_ring), 1);
-    nz_rx_ring_get_stats(&s_ring, &stats);
-    NZ_CHECK_EQ_INT(stats.produced, 1);
-    NZ_CHECK_EQ_INT(stats.used, 1);
-    nz_rx_ring_pop(&s_ring);
-    NZ_CHECK(nz_rx_ring_peek(&s_ring) == NULL);
-    NZ_CHECK_EQ_INT(nz_rx_ring_count(&s_ring), 0);
+    NZ_CHECK_EQ_INT(nz_receive_ring_count(&s_receive_ring), 1);
+    nz_receive_ring_get_statistics(&s_receive_ring, &statistics);
+    NZ_CHECK_EQ_INT(statistics.enqueued_frame_count, 1);
+    NZ_CHECK_EQ_INT(statistics.used_slot_count, 1);
+    nz_receive_ring_pop(&s_receive_ring);
+    NZ_CHECK(nz_receive_ring_peek(&s_receive_ring) == NULL);
+    NZ_CHECK_EQ_INT(nz_receive_ring_count(&s_receive_ring), 0);
 
-    NZ_CHECK(!nz_rx_ring_push(NULL, &meta, frame, 9));
-    NZ_CHECK(!nz_rx_ring_push(&s_ring, NULL, frame, 9));
-    NZ_CHECK(!nz_rx_ring_push(&s_ring, &meta, NULL, 9));
-    NZ_CHECK_EQ_INT(nz_rx_ring_count(NULL), 0);
-    nz_rx_ring_get_stats(&s_ring, &stats);
-    NZ_CHECK_EQ_INT(stats.produced, 1);
-    NZ_CHECK_EQ_INT(stats.dropped, 0);
+    NZ_CHECK(!nz_receive_ring_push(NULL, &metadata, frame, 9));
+    NZ_CHECK(!nz_receive_ring_push(&s_receive_ring, NULL, frame, 9));
+    NZ_CHECK(!nz_receive_ring_push(&s_receive_ring, &metadata, NULL, 9));
+    NZ_CHECK_EQ_INT(nz_receive_ring_count(NULL), 0);
+    nz_receive_ring_get_statistics(&s_receive_ring, &statistics);
+    NZ_CHECK_EQ_INT(statistics.enqueued_frame_count, 1);
+    NZ_CHECK_EQ_INT(statistics.dropped_frame_count, 0);
 }
 
-static void test_ring_full_and_wrap(void) {
-    nz_rx_ring_stats_t stats;
-    nz_rx_meta_t meta;
+static void test_receive_ring_full_and_wrap(void) {
+    nz_receive_ring_statistics_t statistics;
+    nz_receive_metadata_t metadata;
     uint8_t frame[8] = {0};
-    const nz_rx_slot_t *slot;
+    const nz_receive_slot_t *receive_slot;
 
-    nz_rx_ring_init(&s_ring);
-    memset(&meta, 0, sizeof(meta));
-    for (uint32_t i = 0; i < NZ_RX_SLOT_COUNT; ++i) {
-        frame[0] = (uint8_t) i;
-        meta.session_epoch = i;
-        NZ_CHECK(nz_rx_ring_push(&s_ring, &meta, frame, sizeof(frame)));
+    nz_receive_ring_init(&s_receive_ring);
+    memset(&metadata, 0, sizeof(metadata));
+    for (uint32_t slot_index = 0; slot_index < NZ_RECEIVE_SLOT_COUNT; ++slot_index) {
+        frame[0] = (uint8_t) slot_index;
+        metadata.session_epoch = slot_index;
+        NZ_CHECK(nz_receive_ring_push(&s_receive_ring, &metadata, frame, sizeof(frame)));
     }
-    NZ_CHECK_EQ_INT(nz_rx_ring_count(&s_ring), NZ_RX_SLOT_COUNT);
+    NZ_CHECK_EQ_INT(nz_receive_ring_count(&s_receive_ring), NZ_RECEIVE_SLOT_COUNT);
     frame[0] = 0xee;
-    NZ_CHECK(!nz_rx_ring_push(&s_ring, &meta, frame, sizeof(frame)));
-    nz_rx_ring_get_stats(&s_ring, &stats);
-    NZ_CHECK_EQ_INT(stats.produced, NZ_RX_SLOT_COUNT);
-    NZ_CHECK_EQ_INT(stats.dropped, 1);
-    NZ_CHECK_EQ_INT(stats.used, NZ_RX_SLOT_COUNT);
-    NZ_CHECK_EQ_INT(nz_rx_ring_count(&s_ring), NZ_RX_SLOT_COUNT);
+    NZ_CHECK(!nz_receive_ring_push(&s_receive_ring, &metadata, frame, sizeof(frame)));
+    nz_receive_ring_get_statistics(&s_receive_ring, &statistics);
+    NZ_CHECK_EQ_INT(statistics.enqueued_frame_count, NZ_RECEIVE_SLOT_COUNT);
+    NZ_CHECK_EQ_INT(statistics.dropped_frame_count, 1);
+    NZ_CHECK_EQ_INT(statistics.used_slot_count, NZ_RECEIVE_SLOT_COUNT);
+    NZ_CHECK_EQ_INT(nz_receive_ring_count(&s_receive_ring), NZ_RECEIVE_SLOT_COUNT);
 
-    slot = nz_rx_ring_peek(&s_ring);
-    NZ_CHECK(slot != NULL);
-    if (slot != NULL) {
-        NZ_CHECK_EQ_INT(slot->data[0], 0);
+    receive_slot = nz_receive_ring_peek(&s_receive_ring);
+    NZ_CHECK(receive_slot != NULL);
+    if (receive_slot != NULL) {
+        NZ_CHECK_EQ_INT(receive_slot->frame_bytes[0], 0);
     }
-    nz_rx_ring_pop(&s_ring);
+    nz_receive_ring_pop(&s_receive_ring);
     frame[0] = 0xdd;
-    meta.session_epoch = 0xdd;
-    NZ_CHECK(nz_rx_ring_push(&s_ring, &meta, frame, sizeof(frame)));
-    nz_rx_ring_get_stats(&s_ring, &stats);
-    NZ_CHECK_EQ_INT(stats.produced, NZ_RX_SLOT_COUNT + 1u);
-    NZ_CHECK_EQ_INT(stats.dropped, 1);
-    NZ_CHECK_EQ_INT(nz_rx_ring_count(&s_ring), NZ_RX_SLOT_COUNT);
+    metadata.session_epoch = 0xdd;
+    NZ_CHECK(nz_receive_ring_push(&s_receive_ring, &metadata, frame, sizeof(frame)));
+    nz_receive_ring_get_statistics(&s_receive_ring, &statistics);
+    NZ_CHECK_EQ_INT(statistics.enqueued_frame_count, NZ_RECEIVE_SLOT_COUNT + 1u);
+    NZ_CHECK_EQ_INT(statistics.dropped_frame_count, 1);
+    NZ_CHECK_EQ_INT(nz_receive_ring_count(&s_receive_ring), NZ_RECEIVE_SLOT_COUNT);
 
-    for (uint32_t i = 1; i <= NZ_RX_SLOT_COUNT; ++i) {
-        slot = nz_rx_ring_peek(&s_ring);
-        NZ_CHECK(slot != NULL);
-        if (slot != NULL) {
-            NZ_CHECK_EQ_INT(slot->data[0], i == NZ_RX_SLOT_COUNT ? 0xdd : i);
-            NZ_CHECK_EQ_INT(slot->meta.session_epoch, i == NZ_RX_SLOT_COUNT ? 0xdd : i);
+    for (uint32_t slot_index = 1; slot_index <= NZ_RECEIVE_SLOT_COUNT; ++slot_index) {
+        receive_slot = nz_receive_ring_peek(&s_receive_ring);
+        NZ_CHECK(receive_slot != NULL);
+        if (receive_slot != NULL) {
+            NZ_CHECK_EQ_INT(receive_slot->frame_bytes[0],
+                            slot_index == NZ_RECEIVE_SLOT_COUNT ? 0xdd : slot_index);
+            NZ_CHECK_EQ_INT(receive_slot->metadata.session_epoch,
+                            slot_index == NZ_RECEIVE_SLOT_COUNT ? 0xdd : slot_index);
         }
-        nz_rx_ring_pop(&s_ring);
+        nz_receive_ring_pop(&s_receive_ring);
     }
-    NZ_CHECK(nz_rx_ring_peek(&s_ring) == NULL);
+    NZ_CHECK(nz_receive_ring_peek(&s_receive_ring) == NULL);
 
-    for (uint32_t i = 0; i < NZ_RX_SLOT_COUNT + 9u; ++i) {
-        frame[0] = (uint8_t) (i + 1u);
-        meta.session_epoch = i;
-        NZ_CHECK(nz_rx_ring_push(&s_ring, &meta, frame, sizeof(frame)));
-        slot = nz_rx_ring_peek(&s_ring);
-        NZ_CHECK(slot != NULL);
-        if (slot != NULL) {
-            NZ_CHECK_EQ_INT(slot->data[0], i + 1u);
+    for (uint32_t iteration_index = 0; iteration_index < NZ_RECEIVE_SLOT_COUNT + 9u;
+         ++iteration_index) {
+        frame[0] = (uint8_t) (iteration_index + 1u);
+        metadata.session_epoch = iteration_index;
+        NZ_CHECK(nz_receive_ring_push(&s_receive_ring, &metadata, frame, sizeof(frame)));
+        receive_slot = nz_receive_ring_peek(&s_receive_ring);
+        NZ_CHECK(receive_slot != NULL);
+        if (receive_slot != NULL) {
+            NZ_CHECK_EQ_INT(receive_slot->frame_bytes[0], iteration_index + 1u);
         }
-        nz_rx_ring_pop(&s_ring);
+        nz_receive_ring_pop(&s_receive_ring);
     }
-    NZ_CHECK(nz_rx_ring_peek(&s_ring) == NULL);
+    NZ_CHECK(nz_receive_ring_peek(&s_receive_ring) == NULL);
 }
 
-static void test_ring_truncation(void) {
-    nz_rx_meta_t meta;
-    nz_rx_ring_stats_t stats;
-    const nz_rx_slot_t *slot;
-    uint8_t large[NZ_RX_SLOT_BYTES + 33u];
+static void test_receive_ring_truncation(void) {
+    nz_receive_metadata_t metadata;
+    nz_receive_ring_statistics_t statistics;
+    const nz_receive_slot_t *receive_slot;
+    uint8_t large[NZ_RECEIVE_SLOT_BYTES + 33u];
 
-    nz_rx_ring_init(&s_ring);
-    for (size_t i = 0; i < sizeof(large); ++i) {
-        large[i] = (uint8_t) (i * 7u + 3u);
+    nz_receive_ring_init(&s_receive_ring);
+    for (size_t byte_index = 0; byte_index < sizeof(large); ++byte_index) {
+        large[byte_index] = (uint8_t) (byte_index * 7u + 3u);
     }
-    memset(&meta, 0, sizeof(meta));
-    meta.session_epoch = 5;
-    NZ_CHECK(nz_rx_ring_push(&s_ring, &meta, large, sizeof(large)));
-    slot = nz_rx_ring_peek(&s_ring);
-    NZ_CHECK(slot != NULL);
-    if (slot != NULL) {
-        NZ_CHECK_EQ_INT(slot->meta.wire_len, sizeof(large));
-        NZ_CHECK_EQ_INT(slot->meta.captured_len, NZ_RX_SLOT_BYTES);
-        NZ_CHECK_EQ_INT(slot->meta.truncated, 1);
-        NZ_CHECK(memcmp(slot->data, large, NZ_RX_SLOT_BYTES) == 0);
+    memset(&metadata, 0, sizeof(metadata));
+    metadata.session_epoch = 5;
+    NZ_CHECK(nz_receive_ring_push(&s_receive_ring, &metadata, large, sizeof(large)));
+    receive_slot = nz_receive_ring_peek(&s_receive_ring);
+    NZ_CHECK(receive_slot != NULL);
+    if (receive_slot != NULL) {
+        NZ_CHECK_EQ_INT(receive_slot->metadata.wire_length, sizeof(large));
+        NZ_CHECK_EQ_INT(receive_slot->metadata.captured_length, NZ_RECEIVE_SLOT_BYTES);
+        NZ_CHECK_EQ_INT(receive_slot->metadata.truncated, 1);
+        NZ_CHECK(memcmp(receive_slot->frame_bytes, large, NZ_RECEIVE_SLOT_BYTES) == 0);
     }
-    nz_rx_ring_get_stats(&s_ring, &stats);
-    NZ_CHECK_EQ_INT(stats.truncated, 1);
-    NZ_CHECK_EQ_INT(stats.produced, 1);
-    nz_rx_ring_pop(&s_ring);
+    nz_receive_ring_get_statistics(&s_receive_ring, &statistics);
+    NZ_CHECK_EQ_INT(statistics.truncated_frame_count, 1);
+    NZ_CHECK_EQ_INT(statistics.enqueued_frame_count, 1);
+    nz_receive_ring_pop(&s_receive_ring);
 }
 
-static void test_hopper_order_timing(void) {
+static void test_channel_hopper_order_and_timing(void) {
     nz_channel_hopper_t hopper;
     const uint8_t channels[4] = {11, 6, 11, 1};
     uint8_t channel = 0;
@@ -188,7 +191,7 @@ static void test_hopper_order_timing(void) {
     NZ_CHECK_EQ_INT(channel, 11);
 }
 
-static void test_hopper_validation_and_wrap(void) {
+static void test_channel_hopper_validation_and_wrap(void) {
     nz_channel_hopper_t hopper;
     const uint8_t valid[2] = {6, 11};
     const uint8_t one[1] = {6};
@@ -206,10 +209,12 @@ static void test_hopper_validation_and_wrap(void) {
                     NZ_ERR_INVALID_ARG);
     NZ_CHECK_EQ_INT(nz_channel_hopper_init(&hopper, bad_zero, 1, 500, 0), NZ_ERR_INVALID_ARG);
     NZ_CHECK_EQ_INT(nz_channel_hopper_init(&hopper, bad_high, 1, 500, 0), NZ_ERR_INVALID_ARG);
-    NZ_CHECK_EQ_INT(nz_channel_hopper_init(&hopper, valid, 2, NZ_HOPPER_DWELL_MIN_MS - 1u, 0),
-                    NZ_ERR_INVALID_ARG);
-    NZ_CHECK_EQ_INT(nz_channel_hopper_init(&hopper, valid, 2, NZ_HOPPER_DWELL_MAX_MS + 1u, 0),
-                    NZ_ERR_INVALID_ARG);
+    NZ_CHECK_EQ_INT(
+        nz_channel_hopper_init(&hopper, valid, 2, NZ_HOPPER_MINIMUM_DWELL_MILLISECONDS - 1u, 0),
+        NZ_ERR_INVALID_ARG);
+    NZ_CHECK_EQ_INT(
+        nz_channel_hopper_init(&hopper, valid, 2, NZ_HOPPER_MAXIMUM_DWELL_MILLISECONDS + 1u, 0),
+        NZ_ERR_INVALID_ARG);
 
     NZ_CHECK_EQ_INT(nz_channel_hopper_init(&hopper, one, 1, 100, 0), NZ_OK);
     NZ_CHECK(!nz_channel_hopper_poll(&hopper, 99, &channel));
@@ -227,9 +232,9 @@ static void test_hopper_validation_and_wrap(void) {
 }
 
 void nz_test_ring_hopper(void) {
-    test_ring_order_and_stats();
-    test_ring_full_and_wrap();
-    test_ring_truncation();
-    test_hopper_order_timing();
-    test_hopper_validation_and_wrap();
+    test_receive_ring_order_and_statistics();
+    test_receive_ring_full_and_wrap();
+    test_receive_ring_truncation();
+    test_channel_hopper_order_and_timing();
+    test_channel_hopper_validation_and_wrap();
 }

@@ -40,7 +40,7 @@ else()
         src/nezha_cyber_wifisec.c
         src/nz_types.c
         src/nz_80211.c
-        src/nz_rx_ring.c
+        src/nz_receive_ring.c
         src/nz_channel_hopper.c
         src/nz_lab.c
         src/nz_lab_allowlist.c

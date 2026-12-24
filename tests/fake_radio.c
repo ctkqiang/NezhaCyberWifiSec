@@ -2,123 +2,159 @@
 
 #include <string.h>
 
-static nz_result_t fake_set_channel(void *ctx, uint8_t channel) {
-    nz_fake_radio_t *fake = (nz_fake_radio_t *) ctx;
+static nz_result_t fake_set_channel(void *context, uint8_t channel) {
+    nz_fake_radio_t *fake_radio = (nz_fake_radio_t *) context;
 
-    ++fake->set_channel_calls;
-    if (fake->set_channel_result != NZ_OK) {
-        return fake->set_channel_result;
+    ++fake_radio->set_channel_call_count;
+
+    if (fake_radio->set_channel_result != NZ_OK) {
+        return fake_radio->set_channel_result;
     }
-    fake->channel = channel;
+
+    fake_radio->current_channel = channel;
+
     return NZ_OK;
 }
 
-static nz_result_t fake_rx_start(void *ctx, nz_rx_ring_t *ring, uint32_t session_epoch) {
-    nz_fake_radio_t *fake = (nz_fake_radio_t *) ctx;
+static nz_result_t fake_start_receive(void *context,
+                                      nz_receive_ring_t *receive_ring,
+                                      uint32_t session_epoch) {
+    nz_fake_radio_t *fake_radio = (nz_fake_radio_t *) context;
 
-    ++fake->rx_start_calls;
-    if (fake->rx_start_result != NZ_OK) {
-        return fake->rx_start_result;
+    ++fake_radio->receive_start_call_count;
+
+    if (fake_radio->receive_start_result != NZ_OK) {
+        return fake_radio->receive_start_result;
     }
-    fake->ring = ring;
-    fake->epoch = session_epoch;
-    fake->rx_enabled = true;
+
+    fake_radio->receive_ring = receive_ring;
+    fake_radio->session_epoch = session_epoch;
+    fake_radio->receive_enabled = true;
+
     return NZ_OK;
 }
 
-static nz_result_t fake_rx_stop(void *ctx) {
-    nz_fake_radio_t *fake = (nz_fake_radio_t *) ctx;
+static nz_result_t fake_stop_receive(void *context) {
+    nz_fake_radio_t *fake_radio = (nz_fake_radio_t *) context;
 
-    ++fake->rx_stop_calls;
-    if (fake->rx_stop_result != NZ_OK) {
-        return fake->rx_stop_result;
+    ++fake_radio->receive_stop_call_count;
+
+    if (fake_radio->receive_stop_result != NZ_OK) {
+        return fake_radio->receive_stop_result;
     }
-    fake->rx_enabled = false;
+
+    fake_radio->receive_enabled = false;
+
     return NZ_OK;
 }
 
-static nz_result_t fake_tx_deauth(void *ctx, uint8_t channel, const uint8_t *frame, size_t len) {
-    nz_fake_radio_t *fake = (nz_fake_radio_t *) ctx;
+static nz_result_t fake_transmit_deauth(void *context,
+                                        uint8_t channel,
+                                        const uint8_t *frame,
+                                        size_t length) {
+    nz_fake_radio_t *fake_radio = (nz_fake_radio_t *) context;
+    size_t copied_length;
 
-    ++fake->tx_calls;
-    fake->tx_channel = channel;
-    fake->tx_len = len <= sizeof(fake->tx_frame) ? len : sizeof(fake->tx_frame);
-    memcpy(fake->tx_frame, frame, fake->tx_len);
-    if (fake->tx_result != NZ_OK) {
-        return fake->tx_result;
+    ++fake_radio->transmit_call_count;
+    fake_radio->transmit_channel = channel;
+
+    copied_length = length;
+    if (copied_length > sizeof(fake_radio->transmit_frame_bytes)) {
+        copied_length = sizeof(fake_radio->transmit_frame_bytes);
     }
-    if (!fake->rx_enabled || fake->channel != channel) {
+
+    memcpy(fake_radio->transmit_frame_bytes, frame, copied_length);
+    fake_radio->transmit_frame_length = copied_length;
+
+    if (fake_radio->transmit_result != NZ_OK) {
+        return fake_radio->transmit_result;
+    }
+    if (!fake_radio->receive_enabled || fake_radio->current_channel != channel) {
         return NZ_ERR_STATE;
     }
+
     return NZ_OK;
 }
 
-static uint32_t fake_now_ms(void *ctx) {
-    const nz_fake_radio_t *fake = (const nz_fake_radio_t *) ctx;
-    return fake->now_ms;
+static uint32_t fake_get_time_milliseconds(void *context) {
+    const nz_fake_radio_t *fake_radio = (const nz_fake_radio_t *) context;
+
+    return fake_radio->current_time_milliseconds;
 }
 
-static const nz_radio_ops_t s_fake_ops = {
+static const nz_radio_operations_t s_fake_radio_operations = {
     .name = "fake-radio",
     .capabilities = NZ_RADIO_CAP_PROMISCUOUS | NZ_RADIO_CAP_RAW_DEAUTH_DECLARED,
     .set_channel = fake_set_channel,
-    .rx_start = fake_rx_start,
-    .rx_stop = fake_rx_stop,
-    .tx_deauth = fake_tx_deauth,
-    .now_ms = fake_now_ms,
+    .start_receive = fake_start_receive,
+    .stop_receive = fake_stop_receive,
+    .transmit_deauth = fake_transmit_deauth,
+    .current_time_milliseconds = fake_get_time_milliseconds,
 };
 
-static const nz_radio_ops_t s_fake_ops_no_raw = {
+static const nz_radio_operations_t s_fake_radio_operations_without_raw = {
     .name = "fake-radio-no-raw",
     .capabilities = NZ_RADIO_CAP_PROMISCUOUS,
     .set_channel = fake_set_channel,
-    .rx_start = fake_rx_start,
-    .rx_stop = fake_rx_stop,
-    .tx_deauth = fake_tx_deauth,
-    .now_ms = fake_now_ms,
+    .start_receive = fake_start_receive,
+    .stop_receive = fake_stop_receive,
+    .transmit_deauth = fake_transmit_deauth,
+    .current_time_milliseconds = fake_get_time_milliseconds,
 };
 
-void nz_fake_radio_init(nz_fake_radio_t *fake, nz_radio_t *radio) {
-    memset(fake, 0, sizeof(*fake));
-    radio->ops = &s_fake_ops;
-    radio->ctx = fake;
+void nz_fake_radio_init(nz_fake_radio_t *fake_radio, nz_radio_t *radio) {
+    memset(fake_radio, 0, sizeof(*fake_radio));
+
+    radio->operations = &s_fake_radio_operations;
+    radio->context = fake_radio;
 }
 
 void nz_fake_radio_set_capabilities(nz_radio_t *radio, uint32_t capabilities) {
-    radio->ops =
-        (capabilities & NZ_RADIO_CAP_RAW_DEAUTH_DECLARED) != 0 ? &s_fake_ops : &s_fake_ops_no_raw;
+    bool raw_deauth_declared = (capabilities & NZ_RADIO_CAP_RAW_DEAUTH_DECLARED) != 0;
+
+    radio->operations =
+        raw_deauth_declared ? &s_fake_radio_operations : &s_fake_radio_operations_without_raw;
 }
 
-void nz_fake_radio_advance(nz_fake_radio_t *fake, uint32_t milliseconds) {
-    fake->now_ms += milliseconds;
+void nz_fake_radio_advance_milliseconds(nz_fake_radio_t *fake_radio, uint32_t milliseconds) {
+    fake_radio->current_time_milliseconds += milliseconds;
 }
 
-bool nz_fake_radio_inject_channel(nz_fake_radio_t *fake,
-                                  const uint8_t *frame,
-                                  size_t len,
-                                  int8_t rssi,
-                                  uint32_t timestamp_us,
-                                  uint8_t channel) {
-    nz_rx_meta_t meta;
+bool nz_fake_radio_inject_on_channel(nz_fake_radio_t *fake_radio,
+                                     const uint8_t *frame,
+                                     size_t length,
+                                     int8_t rssi,
+                                     uint32_t timestamp_microseconds,
+                                     uint8_t channel) {
+    nz_receive_metadata_t metadata;
 
-    if (fake == NULL || fake->ring == NULL || !fake->rx_enabled || frame == NULL) {
+    if (fake_radio == NULL || fake_radio->receive_ring == NULL || !fake_radio->receive_enabled ||
+        frame == NULL) {
         return false;
     }
-    memset(&meta, 0, sizeof(meta));
-    meta.session_epoch = fake->epoch;
-    meta.timestamp_us = timestamp_us;
-    meta.rssi = rssi;
-    meta.channel = channel;
-    return nz_rx_ring_push(fake->ring, &meta, frame, len);
+
+    memset(&metadata, 0, sizeof(metadata));
+    metadata.session_epoch = fake_radio->session_epoch;
+    metadata.timestamp_microseconds = timestamp_microseconds;
+    metadata.rssi = rssi;
+    metadata.channel = channel;
+
+    return nz_receive_ring_push(fake_radio->receive_ring, &metadata, frame, length);
 }
 
-bool nz_fake_radio_inject(nz_fake_radio_t *fake,
+bool nz_fake_radio_inject(nz_fake_radio_t *fake_radio,
                           const uint8_t *frame,
-                          size_t len,
+                          size_t length,
                           int8_t rssi,
-                          uint32_t timestamp_us) {
-    if (fake == NULL) {
+                          uint32_t timestamp_microseconds) {
+    if (fake_radio == NULL) {
         return false;
     }
-    return nz_fake_radio_inject_channel(fake, frame, len, rssi, timestamp_us, fake->channel);
+
+    return nz_fake_radio_inject_on_channel(fake_radio,
+                                           frame,
+                                           length,
+                                           rssi,
+                                           timestamp_microseconds,
+                                           fake_radio->current_channel);
 }

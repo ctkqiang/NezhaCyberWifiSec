@@ -46,7 +46,7 @@ typedef struct {
 
 void nz_test_capture_init(nz_test_capture_t *capture);
 void nz_test_capture_clear(nz_test_capture_t *capture);
-void nz_test_capture_write(void *user, const char *data, size_t len);
+void nz_test_capture_write(void *user, const char *data, size_t length);
 bool nz_test_capture_contains(const nz_test_capture_t *capture, const char *text);
 
 #define NZ_CHECK_CONTAINS(capture, text)                                                           \
@@ -58,12 +58,12 @@ bool nz_test_capture_contains(const nz_test_capture_t *capture, const char *text
         }                                                                                          \
     } while (0)
 
-size_t nz_test_build_mgmt(uint8_t *out,
-                          size_t capacity,
-                          uint8_t subtype,
-                          const nz_mac_t *da,
-                          const nz_mac_t *sa,
-                          const nz_mac_t *bssid,
-                          uint16_t sequence_number);
+size_t nz_test_build_management_frame(uint8_t *output,
+                                      size_t capacity,
+                                      uint8_t subtype,
+                                      const nz_mac_address_t *da,
+                                      const nz_mac_address_t *sa,
+                                      const nz_mac_address_t *bssid,
+                                      uint16_t sequence_number);
 
 #endif

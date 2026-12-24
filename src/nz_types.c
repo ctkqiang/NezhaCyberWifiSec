@@ -9,7 +9,7 @@ const char *nz_result_text(nz_result_t result) {
             return "成功";
         case NZ_ERR_INVALID_ARG:
             return "参数无效";
-        case NZ_ERR_INVALID_MAC:
+        case NZ_ERR_INVALID_MAC_ADDRESS:
             return "MAC 地址格式无效";
         case NZ_ERR_INVALID_PROFILE:
             return "实验室允许清单无效";
@@ -42,95 +42,96 @@ const char *nz_result_text(nz_result_t result) {
     }
 }
 
-static int nz_hex_nibble(char value) {
-    if (value >= '0' && value <= '9') {
-        return (int) (value - '0');
+static int nz_hex_nibble(char character) {
+    if (character >= '0' && character <= '9') {
+        return (int) (character - '0');
     }
-    if (value >= 'a' && value <= 'f') {
-        return (int) (value - 'a') + 10;
+    if (character >= 'a' && character <= 'f') {
+        return (int) (character - 'a') + 10;
     }
-    if (value >= 'A' && value <= 'F') {
-        return (int) (value - 'A') + 10;
+    if (character >= 'A' && character <= 'F') {
+        return (int) (character - 'A') + 10;
     }
     return -1;
 }
 
-bool nz_mac_parse(const char *text, nz_mac_t *out) {
-    nz_mac_t parsed;
+bool nz_mac_address_parse(const char *text, nz_mac_address_t *output) {
+    nz_mac_address_t parsed_address;
 
-    if (text == NULL || out == NULL) {
+    if (text == NULL || output == NULL) {
         return false;
     }
 
-    for (size_t i = 0; i < NZ_MAC_TEXT_LEN; ++i) {
-        if (text[i] == '\0') {
+    for (size_t character_index = 0; character_index < NZ_MAC_TEXT_LENGTH; ++character_index) {
+        if (text[character_index] == '\0') {
             return false;
         }
     }
-    if (text[NZ_MAC_TEXT_LEN] != '\0') {
+    if (text[NZ_MAC_TEXT_LENGTH] != '\0') {
         return false;
     }
 
-    for (size_t i = 0; i < NZ_MAC_LEN; ++i) {
-        const size_t offset = i * 3u;
-        const int high = nz_hex_nibble(text[offset]);
-        const int low = nz_hex_nibble(text[offset + 1u]);
+    for (size_t octet_index = 0; octet_index < NZ_MAC_ADDRESS_LENGTH; ++octet_index) {
+        const size_t character_offset = octet_index * 3u;
+        const int high_nibble = nz_hex_nibble(text[character_offset]);
+        const int low_nibble = nz_hex_nibble(text[character_offset + 1u]);
 
-        if (high < 0 || low < 0) {
+        if (high_nibble < 0 || low_nibble < 0) {
             return false;
         }
-        if (i + 1u < NZ_MAC_LEN && text[offset + 2u] != ':') {
+        if (octet_index + 1u < NZ_MAC_ADDRESS_LENGTH && text[character_offset + 2u] != ':') {
             return false;
         }
-        parsed.octets[i] = (uint8_t) ((high << 4) | low);
+        parsed_address.octets[octet_index] = (uint8_t) ((high_nibble << 4) | low_nibble);
     }
 
-    *out = parsed;
+    *output = parsed_address;
     return true;
 }
 
-void nz_mac_format(const nz_mac_t *mac, char out[NZ_MAC_TEXT_LEN + 1u]) {
-    if (out == NULL) {
+void nz_mac_address_format(const nz_mac_address_t *mac_address,
+                           char output[NZ_MAC_TEXT_LENGTH + 1u]) {
+    if (output == NULL) {
         return;
     }
-    if (mac == NULL) {
-        out[0] = '\0';
+    if (mac_address == NULL) {
+        output[0] = '\0';
         return;
     }
 
-    (void) snprintf(out,
-                    NZ_MAC_TEXT_LEN + 1u,
+    (void) snprintf(output,
+                    NZ_MAC_TEXT_LENGTH + 1u,
                     "%02x:%02x:%02x:%02x:%02x:%02x",
-                    (unsigned) mac->octets[0],
-                    (unsigned) mac->octets[1],
-                    (unsigned) mac->octets[2],
-                    (unsigned) mac->octets[3],
-                    (unsigned) mac->octets[4],
-                    (unsigned) mac->octets[5]);
+                    (unsigned) mac_address->octets[0],
+                    (unsigned) mac_address->octets[1],
+                    (unsigned) mac_address->octets[2],
+                    (unsigned) mac_address->octets[3],
+                    (unsigned) mac_address->octets[4],
+                    (unsigned) mac_address->octets[5]);
 }
 
-bool nz_mac_equal(const nz_mac_t *left, const nz_mac_t *right) {
+bool nz_mac_address_equal(const nz_mac_address_t *left, const nz_mac_address_t *right) {
     if (left == NULL || right == NULL) {
         return false;
     }
-    return memcmp(left->octets, right->octets, NZ_MAC_LEN) == 0;
+    return memcmp(left->octets, right->octets, NZ_MAC_ADDRESS_LENGTH) == 0;
 }
 
-bool nz_mac_is_zero(const nz_mac_t *mac) {
-    if (mac == NULL) {
+bool nz_mac_address_is_zero(const nz_mac_address_t *mac_address) {
+    if (mac_address == NULL) {
         return false;
     }
-    for (size_t i = 0; i < NZ_MAC_LEN; ++i) {
-        if (mac->octets[i] != 0) {
+    for (size_t octet_index = 0; octet_index < NZ_MAC_ADDRESS_LENGTH; ++octet_index) {
+        if (mac_address->octets[octet_index] != 0) {
             return false;
         }
     }
     return true;
 }
 
-bool nz_mac_is_unicast(const nz_mac_t *mac) {
-    if (mac == NULL || nz_mac_is_zero(mac)) {
+bool nz_mac_address_is_unicast(const nz_mac_address_t *mac_address) {
+    if (mac_address == NULL || nz_mac_address_is_zero(mac_address)) {
         return false;
     }
-    return (mac->octets[0] & 0x01u) == 0;
+    return (mac_address->octets[0] & 0x01u) == 0;
 }
