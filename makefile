@@ -33,7 +33,6 @@ IDF_ENV := IDF_PATH="$(IDF_PATH)" \
            PYTHONPATH="$(IDF_ESPTOOL_DIR):$(IDF_PENV_SITE)" \
            PATH="$(IDF_TOOLCHAIN):$(dir $(IDF_PYTHON)):$(PATH)"
 
-PORT_FLAG := $(if $(PORT),--port $(PORT),)
 PROGRESS := scripts/make_progress.sh
 LOG_DIR ?= build/logs
 
@@ -47,6 +46,7 @@ IDF_CONFIGURE := env $(IDF_ENV) $(CMAKE) -G Ninja -B "$(IDF_BUILD_DIR)" \
 	-DESP_PLATFORM=1 \
 	$(LAB_FLAGS)
 IDF_BUILD := env $(IDF_ENV) $(CMAKE) --build "$(IDF_BUILD_DIR)"
+DETECT_PORT := env $(IDF_ENV) "$(IDF_PYTHON)" scripts/detect_port.py
 
 .PHONY: all configure build flash upload monitor flash-monitor compiledb hooks host test install format clean distclean help
 
@@ -89,14 +89,22 @@ flash: upload
 upload: build
 	@$(PROGRESS) step 0 "开始烧录 $(TARGET) 固件"
 	@$(PROGRESS) step 10 "检查串口与固件产物"
-	@if [ -z "$(PORT)" ]; then \
-		$(PROGRESS) fail 10 "未指定串口设备，例如：make upload PORT=/dev/cu.usbmodem1101"; \
-	fi
 	@if [ ! -f "$(IDF_BUILD_DIR)/NezhaCyberWifiSec.bin" ]; then \
 		$(PROGRESS) fail 10 "未找到固件产物：$(IDF_BUILD_DIR)/NezhaCyberWifiSec.bin"; \
 	fi
-	@$(PROGRESS) run 25 "正在写入引导程序、分区表与固件" "$(LOG_DIR)/upload-$(TARGET).log" -- \
-		env $(IDF_ENV) "$(IDF_PYTHON)" -m esptool --chip $(TARGET) $(PORT_FLAG) --baud $(FLASH_BAUD) \
+	@port="$(PORT)"; \
+	if [ -z "$$port" ] || [ "$$port" = "auto" ]; then \
+		$(PROGRESS) step 15 "正在自动探测串口"; \
+		if ! port="$$($(DETECT_PORT))"; then \
+			$(PROGRESS) fail 15 "串口自动探测失败，请检查连接或设置 PORT=/dev/cu.xxx"; \
+			exit 1; \
+		fi; \
+		$(PROGRESS) step 20 "已自动检测到串口：$$port"; \
+	else \
+		$(PROGRESS) step 20 "使用指定串口：$$port"; \
+	fi; \
+	$(PROGRESS) run 25 "正在写入引导程序、分区表与固件" "$(LOG_DIR)/upload-$(TARGET).log" -- \
+		env $(IDF_ENV) "$(IDF_PYTHON)" -m esptool --chip $(TARGET) --port "$$port" --baud $(FLASH_BAUD) \
 		--before default-reset --after hard-reset write-flash -z \
 		--flash-mode dio --flash-freq 80m --flash-size 8MB \
 		0x0 "$(IDF_BUILD_DIR)/bootloader/bootloader.bin" \
@@ -106,11 +114,19 @@ upload: build
 
 monitor:
 	@$(PROGRESS) step 0 "检查串口参数"
-	@if [ -z "$(PORT)" ]; then \
-		$(PROGRESS) fail 0 "未指定串口设备，例如：make monitor PORT=/dev/cu.usbmodem1101"; \
-	fi
-	@$(PROGRESS) step 50 "串口监视器正在运行（按 Ctrl+] 退出）"
-	@if env $(IDF_ENV) "$(IDF_PYTHON)" -m serial.tools.miniterm "$(PORT)" "$(BAUD)"; then \
+	@port="$(PORT)"; \
+	if [ -z "$$port" ] || [ "$$port" = "auto" ]; then \
+		$(PROGRESS) step 15 "正在自动探测串口"; \
+		if ! port="$$($(DETECT_PORT))"; then \
+			$(PROGRESS) fail 15 "串口自动探测失败，请检查连接或设置 PORT=/dev/cu.xxx"; \
+			exit 1; \
+		fi; \
+		$(PROGRESS) step 20 "已自动检测到串口：$$port"; \
+	else \
+		$(PROGRESS) step 20 "使用指定串口：$$port"; \
+	fi; \
+	$(PROGRESS) step 50 "串口监视器正在运行（按 Ctrl+] 退出）"; \
+	if env $(IDF_ENV) "$(IDF_PYTHON)" -m serial.tools.miniterm "$$port" "$(BAUD)"; then \
 		$(PROGRESS) step 100 "串口监视器已退出"; \
 	else \
 		status=$$?; \
@@ -212,9 +228,9 @@ help:
 	@echo "  make all            全量构建；等价于 make build"
 	@echo "  make configure      仅刷新 ESP32-S3 构建配置"
 	@echo "  make build          编译 ESP32-S3 纯 C ESP-IDF 固件（CMake + Ninja）"
-	@echo "  make flash          烧录固件至 ESP32-S3（等价于 make upload）"
-	@echo "  make upload         烧录固件至 ESP32-S3（需 PORT=/dev/cu.xxx）"
-	@echo "  make monitor        打开串口监视器（需传入 PORT=/dev/cu.xxx）"
+	@echo "  make flash          烧录固件至 ESP32-S3（自动探测串口）"
+	@echo "  make upload         烧录固件至 ESP32-S3（同 flash，PORT 可覆盖）"
+	@echo "  make monitor        打开串口监视器（自动探测串口）"
 	@echo "  make flash-monitor  烧录后立即打开串口监视器"
 	@echo "  make compiledb      重新生成 ESP32-S3 编译数据库 compile_commands.json"
 	@echo "  make hooks          安装并激活本地 .githooks 提交质量门禁"
@@ -235,7 +251,12 @@ help:
 	@echo "  详细输出保存在 $(LOG_DIR)/；失败时自动显示日志末尾"
 	@echo "  颜色默认开启；MAKE_COLOR=auto 自动检测终端，MAKE_COLOR=never 关闭"
 	@echo ""
+	@echo "串口自动探测:"
+	@echo "  flash/upload/monitor 省略 PORT 时自动探测 ESP32 串口"
+	@echo "  多个候选会停止并列出；请用 PORT=/dev/cu.xxx 明确指定"
+	@echo "  PORT=auto 等同于省略 PORT；优先 Espressif 与常见 USB 转串口"
+	@echo ""
 	@echo "可覆盖参数:"
-	@echo "  TARGET=$(TARGET)  PORT=<串口设备>  BAUD=$(BAUD)  PRESET=debug|release  PREFIX=$(PREFIX)"
+	@echo "  TARGET=$(TARGET)  PORT=<串口设备，留空自动探测>  BAUD=$(BAUD)  PRESET=debug|release  PREFIX=$(PREFIX)"
 	@echo "  LAB_ENABLE=0|1  ACTIVE_TX=0|1  RAW_DEAUTH=0|1  IDF_BUILD_DIR=$(IDF_BUILD_DIR)"
 	@$(PROGRESS) step 100 "帮助显示完成"

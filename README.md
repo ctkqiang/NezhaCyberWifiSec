@@ -67,6 +67,7 @@ tests/
   fake_radio.c             可注入帧、可注入失败的假射频驱动
 scripts/
   make_progress.sh         彩色中文进度输出、命令日志与失败尾部
+  detect_port.py           烧录/监视串口的自动探测与候选排序
 ```
 
 ### 边界与数据流
@@ -163,7 +164,7 @@ ESP32-S3 实验室构建中实测的静态占用：
 
 默认控制端口是 **UART1（GPIO17 TX → USB-TTL RX，GPIO18 RX ← USB-TTL TX，共地，115200 8N1）**，与 UART0 日志隔离。若板级接线不同，修改 `include/nz_config.h` 中的 `NZ_CONSOLE_*`。
 
-`make monitor` 默认监视的是 `PORT=` 指定的日志口（UART0 / USB），**不会**接收 UART1 控制命令；控制口请直接用串口终端（或 `python -m serial.tools.miniterm /dev/cu.xxx 115200`）。
+`make monitor` 在省略 `PORT` 时自动探测串口，默认监视的是日志口（UART0 / USB），**不会**接收 UART1 控制命令；也可用 `PORT=/dev/cu.xxx` 覆盖探测结果。控制口请直接用串口终端（或 `python -m serial.tools.miniterm /dev/cu.xxx 115200`）。
 
 行式协议：`\r` 或 `\n` 结束；支持退格、Tab 作为空格、CRLF；每行最多 160 个可打印 ASCII 字节。`scan`、`arm`、`deauth`、`disarm`、`watch` 的执行结果以 `OK ` 或 `ERR ` 开头；`help`、`status`、`profiles`、`stats` 和启动欢迎语直接输出只读文本，不带前缀。未知命令不会改变状态。
 
@@ -278,6 +279,16 @@ const size_t g_nz_lab_allowlist_count = 1;
 - `make test` 与 `make hooks` 通过 `--show` 展示中文自测摘要或钩子安装信息；其余目标只显示进度，详情查日志。
 - `make format` 会按 `.clang-format` 重新格式化 `include/`、`src/`、`platform/`、`tests/` 下全部 C/H 源文件并输出进度。
 
+### 串口自动探测
+
+`make flash`、`make upload`、`make monitor` 与 `make flash-monitor` 在未指定 `PORT` 时，会通过 ESP-IDF 的 Python 环境自动探测串口（[`scripts/detect_port.py`](scripts/detect_port.py)）：
+
+- 优先选择 Espressif VID `0x303A`、常见 USB 转串口桥（CP210x / CH34x / FTDI / PL2303）以及 `usbmodem`、`usbserial` 等设备名。
+- 忽略 macOS 的蓝牙、调试控制台与 Wireless 等非开发板串口。
+- 只有一个最高优先级候选时自动使用；出现多个候选时会停止并列出它们，避免烧错设备，此时请用 `PORT=/dev/cu.xxx` 明确指定。
+- `PORT=auto` 等同于省略 `PORT`；显式传入 `PORT=/dev/cu.xxx` 时跳过探测。
+- 探测只发生在烧录/监视目标中，不会拖慢 `make`、`make help`、`make format` 等目标。
+
 ### 主机自测（无需硬件）
 
 ```bash
@@ -327,9 +338,10 @@ make build LAB_ENABLE=1 ACTIVE_TX=1 IDF_BUILD_DIR=build/esp32s3-tx
 make build LAB_ENABLE=1 ACTIVE_TX=1 RAW_DEAUTH=1 IDF_BUILD_DIR=build/esp32s3-backend
 ```
 
-烧录/日志示例（请按实际串口和构建参数调整；控制口 UART1 接独立 USB-TTL）：
+烧录/日志示例（未指定 `PORT` 时自动探测串口；控制口 UART1 接独立 USB-TTL）：
 
 ```bash
+make flash LAB_ENABLE=1 IDF_BUILD_DIR=build/esp32s3-lab
 make flash-monitor PORT=/dev/cu.usbserial-XXXX LAB_ENABLE=1 IDF_BUILD_DIR=build/esp32s3-lab
 ```
 
@@ -338,6 +350,7 @@ make flash-monitor PORT=/dev/cu.usbserial-XXXX LAB_ENABLE=1 IDF_BUILD_DIR=build/
 - ESP-IDF 5.5.4 / ESP32-S3：默认安全构建、被动实验室构建（`LAB_ENABLE=1`）和主动构建（`LAB_ENABLE=1 ACTIVE_TX=1`，原厂后端）均通过；项目源码无 warning。
 - `RAW_DEAUTH=1` 的声明分支用同一 IDF 编译命令做了 `-fsyntax-only` 检查；由于没有真实 deauth 后端，未为它生成完整固件或做空中验证。
 - 主机 C11：`-Wall -Wextra -Wpedantic -Werror -Wshadow`，925 checks / 0 failures。
+- 串口自动探测：Espressif VID、常见 USB 转串口、仅设备名匹配、多候选歧义与无候选的模拟用例通过；当前环境无开发板，未做自动探测后的实机烧录。
 - 本环境没有连接 ESP32-S3 实体板，未做空中发射与实机串口联调；以上是编译与假射频测试结果。
 
 ## 已知限制
