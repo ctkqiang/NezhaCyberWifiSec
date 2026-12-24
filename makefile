@@ -1,6 +1,7 @@
 # 哪吒无线安全固件（ESP32-S3 纯 C / ESP-IDF + 宿主机 CMake）构建脚本
 
 .DEFAULT_GOAL := help
+SHELL := /bin/bash
 
 TARGET        ?= esp32s3
 PORT          ?=
@@ -125,12 +126,17 @@ monitor:
 	else \
 		$(PROGRESS) step 20 "使用指定串口：$$port"; \
 	fi; \
+	log_path="$(LOG_DIR)/monitor-$$(date +%Y%m%d-%H%M%S).log"; \
+	mkdir -p "$(LOG_DIR)"; \
+	ln -sfn "$$(basename "$$log_path")" "$(LOG_DIR)/monitor-latest.log"; \
+	$(PROGRESS) step 30 "串口输出同步写入：$$log_path"; \
 	$(PROGRESS) step 50 "串口监视器正在运行（按 Ctrl+] 退出）"; \
-	if env $(IDF_ENV) "$(IDF_PYTHON)" -m serial.tools.miniterm "$$port" "$(BAUD)"; then \
-		$(PROGRESS) step 100 "串口监视器已退出"; \
+	set -o pipefail; \
+	if env $(IDF_ENV) "$(IDF_PYTHON)" -m serial.tools.miniterm "$$port" "$(BAUD)" | tee -a "$$log_path"; then \
+		$(PROGRESS) step 100 "串口监视器已退出，日志：$$log_path"; \
 	else \
 		status=$$?; \
-		$(PROGRESS) fail 50 "串口监视器异常退出"; \
+		$(PROGRESS) fail 50 "串口监视器异常退出，日志：$$log_path"; \
 		exit $$status; \
 	fi
 
@@ -230,7 +236,7 @@ help:
 	@echo "  make build          编译 ESP32-S3 纯 C ESP-IDF 固件（CMake + Ninja）"
 	@echo "  make flash          烧录固件至 ESP32-S3（自动探测串口）"
 	@echo "  make upload         烧录固件至 ESP32-S3（同 flash，PORT 可覆盖）"
-	@echo "  make monitor        打开串口监视器（自动探测串口）"
+	@echo "  make monitor        打开串口监视器（自动探测串口；同步写日志）"
 	@echo "  make flash-monitor  烧录后立即打开串口监视器"
 	@echo "  make compiledb      重新生成 ESP32-S3 编译数据库 compile_commands.json"
 	@echo "  make hooks          安装并激活本地 .githooks 提交质量门禁"
@@ -255,6 +261,10 @@ help:
 	@echo "  flash/upload/monitor 省略 PORT 时自动探测 ESP32 串口"
 	@echo "  多个候选会停止并列出；请用 PORT=/dev/cu.xxx 明确指定"
 	@echo "  PORT=auto 等同于省略 PORT；优先 Espressif 与常见 USB 转串口"
+	@echo ""
+	@echo "监视日志:"
+	@echo "  make monitor 同步写入 $(LOG_DIR)/monitor-时间戳.log"
+	@echo "  $(LOG_DIR)/monitor-latest.log 指向最近一次会话"
 	@echo ""
 	@echo "可覆盖参数:"
 	@echo "  TARGET=$(TARGET)  PORT=<串口设备，留空自动探测>  BAUD=$(BAUD)  PRESET=debug|release  PREFIX=$(PREFIX)"

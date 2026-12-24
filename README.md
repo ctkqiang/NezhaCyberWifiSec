@@ -164,7 +164,7 @@ ESP32-S3 实验室构建中实测的静态占用：
 
 默认控制端口是 **UART1（GPIO17 TX → USB-TTL RX，GPIO18 RX ← USB-TTL TX，共地，115200 8N1）**，与 UART0 日志隔离。若板级接线不同，修改 `include/nz_config.h` 中的 `NZ_CONSOLE_*`。
 
-`make monitor` 在省略 `PORT` 时自动探测串口，默认监视的是日志口（UART0 / USB），**不会**接收 UART1 控制命令；也可用 `PORT=/dev/cu.xxx` 覆盖探测结果。控制口请直接用串口终端（或 `python -m serial.tools.miniterm /dev/cu.xxx 115200`）。
+`make monitor` 在省略 `PORT` 时自动探测串口，默认监视的是日志口（UART0 / USB），**不会**接收 UART1 控制命令；也可用 `PORT=/dev/cu.xxx` 覆盖探测结果。串口输出会同步写入 `build/logs/monitor-<时间戳>.log`，`build/logs/monitor-latest.log` 指向最近一次会话；按 `Ctrl+]` 退出后终端会显示本次日志路径。控制口请直接用串口终端（或 `python -m serial.tools.miniterm /dev/cu.xxx 115200`）。
 
 行式协议：`\r` 或 `\n` 结束；支持退格、Tab 作为空格、CRLF；每行最多 160 个可打印 ASCII 字节。`scan`、`arm`、`deauth`、`disarm`、`watch` 的执行结果以 `OK ` 或 `ERR ` 开头；`help`、`status`、`profiles`、`stats` 和启动欢迎语直接输出只读文本，不带前缀。未知命令不会改变状态。
 
@@ -261,6 +261,7 @@ const size_t g_nz_lab_allowlist_count = 1;
 
 - ESP32-S3 工具链与 ESP-IDF 5.5.4（`make` 默认使用本机 PlatformIO 的 IDF 路径，可通过 `IDF_PATH` 等变量覆盖）
 - CMake ≥ 3.16、Ninja、宿主机 C11 编译器（主机自测）
+- Bash（makefile 使用 `/bin/bash` 运行配方，以支持 `pipefail` 监视日志管道）
 
 ### 进度输出与日志
 
@@ -278,6 +279,7 @@ const size_t g_nz_lab_allowlist_count = 1;
 - 命令的原始输出写入 `build/logs/`；失败时自动显示红色失败进度与日志末尾。
 - `make test` 与 `make hooks` 通过 `--show` 展示中文自测摘要或钩子安装信息；其余目标只显示进度，详情查日志。
 - `make format` 会按 `.clang-format` 重新格式化 `include/`、`src/`、`platform/`、`tests/` 下全部 C/H 源文件并输出进度。
+- `make monitor` 的串口输出写入 `build/logs/monitor-<时间戳>.log`；`build/logs/monitor-latest.log` 指向最近一次会话。
 
 ### 串口自动探测
 
@@ -351,6 +353,7 @@ make flash-monitor PORT=/dev/cu.usbserial-XXXX LAB_ENABLE=1 IDF_BUILD_DIR=build/
 - `RAW_DEAUTH=1` 的声明分支用同一 IDF 编译命令做了 `-fsyntax-only` 检查；由于没有真实 deauth 后端，未为它生成完整固件或做空中验证。
 - 主机 C11：`-Wall -Wextra -Wpedantic -Werror -Wshadow`，925 checks / 0 failures。
 - 串口自动探测：Espressif VID、常见 USB 转串口、仅设备名匹配、多候选歧义与无候选的模拟用例通过；当前环境无开发板，未做自动探测后的实机烧录。
+- 监视日志：用伪串口端到端验证 `make monitor` 同时显示串口数据并写入 `build/logs/monitor-*.log`，`monitor-latest.log` 指向最新文件；`Ctrl+]` 正常退出（退出码 0）。真实开发板未验证。
 - 本环境没有连接 ESP32-S3 实体板，未做空中发射与实机串口联调；以上是编译与假射频测试结果。
 
 ## 已知限制
