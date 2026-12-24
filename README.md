@@ -14,7 +14,7 @@
 - 默认构建 **不初始化 Wi-Fi**；即使开启 `LAB_ENABLE=1`，默认也只启用被动管理帧监听。
 - `ACTIVE_TX=1` 只打开本项目的发送门控；若未声明可信后端，`deauth` 会明确返回 `NZ_ERR_BACKEND`，不会伪装成功。
 - 不修改、不随仓库分发 Espressif 的预编译 `libnet80211.a`。
-- 若你的实验室确有经审计、允许原始 deauth 的 IDF 构建或外部传输后端，可在确认后以 `RAW_DEAUTH=1` 构建，并让该后端实现 `nz_radio_ops_t.tx_deauth`。在原厂 IDF 上开启它仍会被驱动拒绝。
+- 若你的实验室确有经审计、允许原始 deauth 的 IDF 构建或外部传输后端，可在确认后以 `RAW_DEAUTH=1` 构建，并让该后端实现 `nz_radio_operations_t.transmit_deauth`。在原厂 IDF 上开启它仍会被驱动拒绝。
 - 即使设置 `RAW_DEAUTH=1`，`status` 也只显示“原始deauth能力: 已声明（未验证）”；它是编译期声明，不是运行时或空中验证。
 - 主机测试使用 `fake radio` 验证构帧、门控、预算与队列，不代表空中可达。
 
@@ -24,6 +24,17 @@
 - [ESP-IDF 驱动原始帧限制的社区分析](https://github.com/OpLumina/Bypassing-ESP-IDF-Driver-Restrictions-on-Transmitting-Raw-802.11-Frames)
 - [ESP-IDF 原始帧发送问题与移植记录（社区）](https://github.com/mahdamin/esp-idf-injection-ng)
 
+## 代码风格
+
+仓库根目录的 `.clang-format` 固化了排版，`make format` 可批量应用：
+
+- 4 空格缩进、100 列上限（不可拆分的字符串字面量除外）、K&R 大括号；签名过长时参数逐行展开，返回类型不单独占一行。
+- 局部变量、参数、字段与类型名使用完整英文，例如 `receive_ring`、`receive_metadata`、`transmit_frame_bytes`、`profile_id`、`radio_context`、`length`、`result`。
+- 自有标识符不使用 `rx_*`/`tx_*`、`ctx`、`ops`、`io`、`len`、`ret`、`tmp`、`cfg` 等缩写，统一写成 `receive_*`/`transmit_*`、`context`、`operations`、`transport`、`length`、`result`、`scratch_frame`、`configuration`。
+- 协议与平台通用术语保留惯例缩写：MAC、BSSID、RSSI、UART、GPIO、FCS、Wi-Fi、802.11；ESP-IDF 字段名（如 `rx_ctrl`）保持上游原名。
+- 一个变量一行声明；声明块、早期校验与后续状态变更之间留空行；复杂表达式先落到具名局部变量，例如 `fake_transmit_deauth` 先计算 `copied_length` 再复制。
+- 本项目的 C/H 不写行内注释，设计与不变量写在 README 与提交说明中。
+
 ## 当前实现
 
 ### 目录
@@ -32,7 +43,7 @@
 include/
   nz_config.h              编译期开关、固定容量、串口引脚
   nz_types.h               错误码、MAC 类型与解析
-  nz_rx_ring.h             固定槽位 SPSC 环形缓冲接口
+  nz_receive_ring.h        固定槽位 SPSC 环形缓冲接口
   nz_channel_hopper.h      确定性信道调度接口
   nz_80211.h               802.11 管理帧解析与 deauth 构帧接口
   nz_radio.h               射频驱动边界与能力声明
@@ -77,11 +88,11 @@ tests/
    状态/门控     (只含允许信道)  (纯函数)
          │
          v
-   nz_radio_ops_t  ──►  platform/esp32s3_radio  ──►  ESP-IDF
+     nz_radio_operations_t ──► platform/esp32s3_radio ──► ESP-IDF
          ▲                    │
          │                    │ promiscuous RX 回调（Wi-Fi task）
          │                    v
-         │             nz_rx_ring（32 槽 SPSC）
+         │             nz_receive_ring（32 槽 SPSC）
          │                    │
          └──── nz_engine_tick 消费（主循环） ◄── nz_control 输入轮询
 ```
@@ -89,7 +100,7 @@ tests/
 关键原则：
 
 - **驱动是机制，不是授权。** `platform/esp32s3_radio.c` 只做 Wi-Fi 初始化、信道设置、管理帧混杂接收与原始 TX；授权状态、允许清单、预算在 `nz_lab` 和 `nz_engine`。
-- **RX 回调极简。** 回调只去除 FCS、填充元数据并 `nz_rx_ring_push()`；不分配内存、不打印日志、不阻塞。回调来自 Wi-Fi task，消费者只有主循环。
+- **RX 回调极简。** 回调只去除 FCS、填充元数据并 `nz_receive_ring_push()`；不分配内存、不打印日志、不阻塞。回调来自 Wi-Fi task，消费者只有主循环。
 - **控制面与射频面隔离。** `nz_control` 不包含 ESP-IDF / Wi-Fi 头文件，只调用 `nz_engine`；UART 传输在 `platform/esp32s3_console.c`。遥测只写，不反向访问引擎。
 - **唯一授权数据源。** 允许清单是 `src/nz_lab_allowlist.c` 的静态数组；没有运行期追加、修改或导入命令。
 
@@ -97,13 +108,13 @@ tests/
 
 1. **编译期总开关**：`NEZHA_ENABLE_LAB=1` 才允许初始化 Wi-Fi；关闭时只给只读控制状态，所有射频命令返回不支持。
 2. **编译期发送开关**：`NEZHA_ENABLE_ACTIVE_TX=1` 才可能发 deauth；关闭时引擎和门控都拒绝。
-3. **后端能力**：`nz_radio_ops_t.capabilities` 必须声明 `NZ_RADIO_CAP_RAW_DEAUTH_DECLARED`，且 ESP 适配器还要有 `NEZHA_ESP32S3_RAW_DEAUTH_BACKEND=1`；否则返回后端不可用。这个能力位只是**声明**，`status` 显示“已声明（未验证）”，不代表驱动实际会接受。
+3. **后端能力**：`nz_radio_operations_t.capabilities` 必须声明 `NZ_RADIO_CAP_RAW_DEAUTH_DECLARED`，且 ESP 适配器还要有 `NEZHA_ESP32S3_RAW_DEAUTH_BACKEND=1`；否则返回后端不可用。这个能力位只是**声明**，`status` 显示“已声明（未验证）”，不代表驱动实际会接受。
 4. **静态允许清单**：启动时校验；ID / 信道 / BSSID / 终端集合任一非法、重复或不一致，整份清单被拒绝并保持锁定。默认空表。
 5. **运行期状态**：只能从 `LOCKED` 进入 `SURVEY`（仅被动巡检）或 `ARMED`（定点武装）；活动状态不能直接切换。两种状态都有 120 秒 TTL。
 6. **精确确认武装**：`arm <档案id> <确认BSSID>` 必须同时精确匹配档案 ID 和 BSSID，才进入 `ARMED`。
 7. **终端子集**：deauth 目标 DA 必须是当前武装档案 `stations` 中的单播 MAC；禁止广播、组播、全零地址以及与 BSSID 相同的地址。构造器与门控均检查。
-8. **发前逐帧复验**：`nz_lab_authorize_deauth()` 重新解析待发帧，要求恰好 26 字节、`FC=0xC0 0x00`、version 0、deauth、fragment 0、reason 7、`addr2 == addr3 == BSSID`、DA 在允许集合中。
-9. **信道约束**：巡检只跳到允许清单中的信道；武装固定档案信道。发送前引擎检查 `rx_active` 与跟踪信道，ESP 驱动再用 `esp_wifi_get_channel()` 核对实际主信道。
+8. **发前逐帧复验**：`nz_lab_authorize_deauth()` 重新解析待发帧，要求恰好 26 字节、`FC=0xC0 0x00`、version 0、deauth、fragment 0、reason 7、`source_address` 与 `bssid` 均等于武装 BSSID，`destination_address` 属于允许终端集合。
+9. **信道约束**：巡检只跳到允许清单中的信道；武装固定档案信道。发送前引擎检查 `receive_active` 与跟踪信道，ESP 驱动再用 `esp_wifi_get_channel()` 核对实际主信道。
 10. **发送预算**：每条 `deauth` 命令只提交 1 帧；距离上一次授权发送至少 250 ms；每次武装最多 16 次尝试。授权即消耗预算，驱动失败也计入。
 11. **失效清理**：`disarm` / TTL 到期 / 跳频或启动失败会把状态切回 `LOCKED`，关闭混杂接收；失败关闭会由主循环重试。会话 epoch 会让旧会话残留在环中的帧被丢弃。
 12. **链路默认**：不调用 `esp_wifi_scan_start`，不连 AP，不启动 SoftAP，不加载凭据；启动不打开混杂模式。
@@ -113,7 +124,7 @@ tests/
 ### 信道与时间
 
 - 2.4 GHz 信道默认按 ESP-IDF 世界安全模式 `"01"` 只允许 `1..11`。若你的授权辖区和管制域允许，必须在 `include/nz_config.h` 同时设置 `NZ_WIFI_COUNTRY_CODE` 与 `NZ_LAB_CHANNEL_MAX` 后才可登记更高信道。
-- 跳频器校验、排序、去重允许信道；每次 `poll` 只前进一格，长时间停顿后不补跳。初始设置和每次成功切换都经 `nz_radio_ops_t.set_channel`。
+- 跳频器校验、排序、去重允许信道；每次 `poll` 只前进一格，长时间停顿后不补跳。初始设置和每次成功切换都经 `nz_radio_operations_t.set_channel`。
 - 时间使用 32 位单调毫秒（ESP 上为 `esp_timer_get_time()/1000`），比较对 32 位回绕安全。
 
 ## 固定内存与确定性
@@ -124,10 +135,10 @@ ESP32-S3 实验室构建中实测的静态占用：
 
 | 对象 | 大小 | 说明 |
 |---|---:|---|
-| `nz_rx_ring_t` | 33,300 B | 32 槽 × 1,040 B（1,024 B 帧 + 元数据）+ 原子索引/计数 |
+| `nz_receive_ring_t` | 33,300 B | 32 槽 × 1,040 B（1,024 B 帧 + 元数据）+ 原子索引/计数 |
 | `nz_engine_t`（含环） | 33,444 B | 引擎、会话状态、计数、调度器、遥测句柄 |
 | `nz_control_t` | 184 B | 160 B 命令缓冲 + 状态 |
-| `nz_radio_t` / `nz_telemetry_t` / `nz_control_io_t` | 8 B 各 | 指针/回调句柄 |
+| `nz_radio_t` / `nz_telemetry_t` / `nz_control_transport_t` | 8 B 各 | 指针/回调句柄 |
 | `g_nz_lab_allowlist` + count | 196 B + 4 B | 最多 4 个档案，每档最多 4 个终端 |
 | 主任务栈（`sdkconfig.defaults`） | 6,144 B | 主循环与控制格式化使用 |
 
@@ -135,12 +146,12 @@ ESP32-S3 实验室构建中实测的静态占用：
 
 `sdkconfig.defaults` 的栈配置在首次生成 `sdkconfig` 时生效；复用已有 `sdkconfig` / 构建目录时请重新生成配置或确认 `CONFIG_ESP_MAIN_TASK_STACK_SIZE` 已是 6144。
 
-其他容量上限：`NZ_LAB_MAX_PROFILES=4`、`NZ_LAB_MAX_STATIONS=4`、`NZ_LAB_MAX_CHANNELS=8`、`NZ_LAB_ID_MAX=16`、命令 160 字节、遥测行 256 字节。
+其他容量上限：`NZ_LAB_MAX_PROFILES=4`、`NZ_LAB_MAX_STATIONS=4`、`NZ_LAB_MAX_CHANNELS=8`、`NZ_LAB_PROFILE_ID_MAX_LENGTH=16`、命令 160 字节、遥测行 256 字节。
 
 固定性行为：
 
-- RX 环满时**丢弃新帧**并累加 `rx_dropped`，绝不覆盖未消费槽位，也绝不扩容。
-- 超过 1,024 B 的管理帧保存前 1,024 B 并置 `truncated=1`；`wire_len` 保留原始长度。
+- RX 环满时**丢弃新帧**并累加 `dropped_frame_count`，绝不覆盖未消费槽位，也绝不扩容。
+- 超过 1,024 B 的管理帧保存前 1,024 B 并置 `truncated=1`；`wire_length` 保留原始长度。
 - 超长命令整行丢弃；不截断后执行。遥测行长超限时整行不输出，不分配内存。
 - 信道/时间/预算都有编译期常量；测试覆盖满环、回绕、超时、预算耗尽、失败清理。
 
@@ -204,7 +215,7 @@ EVENT event=session-end reason=hop-error
 EVENT event=session-end reason=start-error
 ```
 
-`RX` 只按 Address 3（BSSID）匹配当前授权档案，并额外要求帧元数据中的接收信道同时等于当前工作信道和该档案配置的信道；否则计入 `filtered`、不输出。跳频切换后残留的旧信道帧、在错误信道收到的其他档案帧都不会污染 `rx_by_profile` 或遥测归属。非允许 BSSID 的管理帧会进入环、被主循环丢弃并计入 `filtered`。驱动在允许信道上仍会短暂接收同信道其他管理帧，这是混杂接收的固有属性；不允许的帧不会进入遥测或持久化。
+`RX` 只按 Address 3（BSSID）匹配当前授权档案，并额外要求帧元数据中的接收信道同时等于当前工作信道和该档案配置的信道；否则计入 `filtered`、不输出。跳频切换后残留的旧信道帧、在错误信道收到的其他档案帧都不会污染 `matched_frame_count_by_profile` 或遥测归属。非允许 BSSID 的管理帧会进入环、被主循环丢弃并计入 `filtered`。驱动在允许信道上仍会短暂接收同信道其他管理帧，这是混杂接收的固有属性；不允许的帧不会进入遥测或持久化。
 
 每 tick 最多输出 `NZ_TELEMETRY_MAX_PER_TICK`（默认 4）条 `RX` 遥测，避免 UART 同步输出被管理帧洪水长时间拖住；超过限额的匹配帧仍计数在 `matched` 中，但不输出，并累计到 `telemetry_skipped`。`RX` 遥测仍与主循环同线程，UART 写满时仍会有有界阻塞，控制命令可能短暂延迟。
 
@@ -219,11 +230,11 @@ EVENT event=session-end reason=start-error
 ```c
 const nz_lab_profile_t g_nz_lab_allowlist[NZ_LAB_MAX_PROFILES] = {
     {
-        .id = "lab-01",
-        .bssid = NZ_MAC_INIT(0x02, 0x00, 0x00, 0x00, 0x00, 0x01),
+        .profile_id = "lab-01",
+        .bssid = NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x01),
         .channel = 6,
         .station_count = 1,
-        .stations = {NZ_MAC_INIT(0x02, 0x00, 0x00, 0x00, 0x00, 0x11)},
+        .stations = {NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x11)},
     },
 };
 const size_t g_nz_lab_allowlist_count = 1;
@@ -231,7 +242,7 @@ const size_t g_nz_lab_allowlist_count = 1;
 
 校验规则：
 
-- `id`：1..16 字符，仅 `a-z`、`0-9`、`_`、`-`；全局唯一。
+- `profile_id`：1..16 字符，仅 `a-z`、`0-9`、`_`、`-`；全局唯一。
 - `bssid`：非全零的单播 MAC；全局唯一；不能与同档案终端相同。
 - `channel`：落在 `NZ_LAB_CHANNEL_MIN..NZ_LAB_CHANNEL_MAX`（默认 1..11）。
 - `station_count`：1..4；每个 terminal 为非全零单播 MAC，档案内唯一且不等于 BSSID。
