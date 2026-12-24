@@ -1,4 +1,5 @@
 #include "esp32s3.h"
+#include "esp32s3_log_stream.h"
 
 #include "esp_http_server.h"
 #include "esp_timer.h"
@@ -14,6 +15,8 @@
 #define NZ_PORTAL_RESPONSE_SIZE 8192u
 #define NZ_PORTAL_QUERY_SIZE 256u
 #define NZ_PORTAL_REPLY_DELAY_MILLISECONDS 200u
+
+static const char *TAG = "NezhaPortal";
 
 extern const char _binary_portal_html_start[];
 
@@ -189,6 +192,7 @@ static esp_err_t nz_portal_handle_scan(httpd_req_t *request) {
     nz_portal_unlock();
 
     if (accepted) {
+        ESP_LOGI(TAG, "收到扫描请求，正在准备扫描");
         return nz_portal_send_result(request, true, "扫描已开始，请稍候");
     }
     return nz_portal_send_result(request, false, "当前正忙，无法开始扫描");
@@ -274,6 +278,7 @@ static esp_err_t nz_portal_handle_stop(httpd_req_t *request) {
     nz_portal_unlock();
 
     if (accepted) {
+        ESP_LOGI(TAG, "收到停止反认证请求");
         return nz_portal_send_result(request, true, "正在停止 Deauth");
     }
     return nz_portal_send_result(request, false, "当前没有进行中的 Deauth");
@@ -289,7 +294,32 @@ static esp_err_t nz_portal_handle_restart(httpd_req_t *request) {
     nz_portal_set_message(&s_portal, "设备即将热重启…");
     nz_portal_unlock();
 
+    ESP_LOGI(TAG, "收到热重启请求");
     return nz_portal_send_result(request, true, "设备即将热重启");
+}
+
+static esp_err_t nz_portal_handle_log_socket(httpd_req_t *request) {
+    httpd_ws_frame_t frame;
+    uint8_t payload[64];
+    esp_err_t result;
+
+    if (request->method == HTTP_GET) {
+        ESP_LOGI(TAG, "实时日志客户端已连接");
+        return ESP_OK;
+    }
+    memset(&frame, 0, sizeof(frame));
+    result = httpd_ws_recv_frame(request, &frame, 0);
+    if (result != ESP_OK) {
+        return result;
+    }
+    if (frame.len == 0u) {
+        return ESP_OK;
+    }
+    if (frame.len > sizeof(payload)) {
+        return ESP_FAIL;
+    }
+    frame.payload = payload;
+    return httpd_ws_recv_frame(request, &frame, frame.len);
 }
 
 static bool nz_portal_switch_channel(uint8_t channel) {
@@ -445,6 +475,7 @@ static void nz_portal_scan_networks(void) {
         s_portal_error = true;
         nz_portal_set_message(&s_portal, "扫描失败，请稍后重试");
         nz_portal_unlock();
+        ESP_LOGW(TAG, "扫描失败");
         return;
     }
 
@@ -502,6 +533,7 @@ static void nz_portal_scan_networks(void) {
                     (unsigned) access_point_count);
     nz_portal_set_message(&s_portal, message);
     nz_portal_unlock();
+    ESP_LOGI(TAG, "扫描完成，发现 %u 个网络", (unsigned) access_point_count);
 }
 
 static void nz_portal_update_led(void) {
@@ -564,11 +596,13 @@ void nz_esp32s3_portal_poll(void) {
     nz_portal_unlock();
 
     if (should_restart) {
+        ESP_LOGW(TAG, "正在执行热重启");
         esp_restart();
         return;
     }
 
     if (should_scan) {
+        ESP_LOGI(TAG, "开始扫描附近无线网络");
         nz_portal_scan_networks();
         nz_portal_update_led();
         return;
@@ -607,17 +641,23 @@ void nz_esp32s3_portal_poll(void) {
         }
         nz_portal_set_message(&s_portal, message);
         nz_portal_unlock();
+        ESP_LOGI(TAG,
+                 "反认证结束：成功 %lu 帧，失败 %lu 帧",
+                 (unsigned long) sent,
+                 (unsigned long) failed);
         nz_portal_update_led();
         return;
     }
 
     if (attack_due) {
+        ESP_LOGI(TAG, "开始反认证：网络=%s，目标信道=%u", attack.ssid, (unsigned) target_channel);
         if (!nz_portal_switch_channel(target_channel)) {
             nz_portal_lock();
             nz_portal_set_message(&s_portal, "无法切换到目标信道，Deauth 已停止");
             s_portal_error = true;
             nz_portal_end_attack(&s_portal);
             nz_portal_unlock();
+            ESP_LOGW(TAG, "无法切换到目标信道 %u", (unsigned) target_channel);
             nz_portal_update_led();
             return;
         }
@@ -669,6 +709,13 @@ static const httpd_uri_t s_portal_routes[] = {
         .handler = nz_portal_handle_restart,
         .user_ctx = NULL,
     },
+    {
+        .uri = "/ws/logs",
+        .method = HTTP_GET,
+        .handler = nz_portal_handle_log_socket,
+        .user_ctx = NULL,
+        .is_websocket = true,
+    },
 };
 
 nz_result_t nz_esp32s3_portal_init(void) {
@@ -692,6 +739,7 @@ nz_result_t nz_esp32s3_portal_init(void) {
 
     http_configuration.stack_size = 8192;
     http_configuration.lru_purge_enable = true;
+    http_configuration.max_uri_handlers = 10;
     http_configuration.server_port = NZ_PORTAL_HTTP_PORT;
     if (httpd_start(&s_portal_http_server, &http_configuration) != ESP_OK) {
         return NZ_ERR_BACKEND;
@@ -703,6 +751,7 @@ nz_result_t nz_esp32s3_portal_init(void) {
             return NZ_ERR_BACKEND;
         }
     }
+    nz_esp32s3_log_stream_attach(s_portal_http_server);
     nz_portal_set_message(&s_portal, "门户已就绪，请扫描附近 Wi-Fi");
     return NZ_OK;
 }

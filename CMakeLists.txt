@@ -48,6 +48,7 @@ else()
         src/nz_engine.c
         src/nz_control.c
         src/nz_portal.c
+        src/nz_log_ring.c
         src/led.c
         tests/nz_selftest.c
         tests/test_support.c
@@ -58,6 +59,7 @@ else()
         tests/test_engine.c
         tests/test_control.c
         tests/test_portal.c
+        tests/test_log_ring.c
     )
 
     target_include_directories(nezha_cyber_wifisec

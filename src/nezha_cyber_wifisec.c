@@ -3,6 +3,7 @@
 #if defined(ESP_PLATFORM)
 
 #include "esp32s3.h"
+#include "esp32s3_log_stream.h"
 #include "led.h"
 #include "nz_control.h"
 #include "nz_engine.h"
@@ -30,6 +31,7 @@ void nezha_wifisec_init(void) {
     bool console_ready = false;
     bool portal_ready = false;
 
+    nz_esp32s3_log_stream_init();
     s_ready = false;
     s_legacy_ready = false;
     nz_led_init();

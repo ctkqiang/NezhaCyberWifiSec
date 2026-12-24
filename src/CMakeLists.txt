@@ -10,10 +10,12 @@ set(NEZHA_IDF_SOURCES
     "nz_engine.c"
     "nz_control.c"
     "nz_portal.c"
+    "nz_log_ring.c"
     "led.c"
     "../platform/esp32s3_radio.c"
     "../platform/esp32s3_console.c"
     "../platform/esp32s3_portal.c"
+    "../platform/esp32s3_log_stream.c"
 )
 
 if(NEZHA_ESP32S3_RAW_DEAUTH_BACKEND)

@@ -4,232 +4,371 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#04121a">
-<title>NezhaCyber · Wi-Fi 实验室控制台</title>
+<meta name="theme-color" content="#0b0d0e">
+<meta name="description" content="NezhaCyber 无线安全操作台：本机无线网络扫描、反认证测试与设备实时日志。">
+<title>NezhaCyber · 无线安全操作台</title>
 <style>
-:root{--line:rgba(125,211,252,.13);--text:#e9f7fb;--mut:#90aab6;--dim:#607c88;--cy:#67e8f9;--cy2:#22d3ee;--teal:#2dd4bf;--amber:#fbbf24;--rose:#fb7185;--mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+:root{--bg:#0b0d0e;--bg-2:#101315;--bg-3:#15191b;--inset:#0a0c0d;--line:#252b2e;--line-soft:#1a1f21;--line-strong:#3c4649;--line-control:#566267;--text:#e7e9e6;--muted:#a7afad;--dim:#8a9392;--accent:#d2ab63;--accent-strong:#e3bd77;--accent-ink:#171206;--accent-soft:rgba(210,171,99,.09);--danger:#dd655c;--danger-soft:rgba(221,101,92,.09);--danger-text:#efb1ab;--mono:ui-monospace,"SFMono-Regular","SF Mono",Menlo,Consolas,"Liberation Mono",monospace;--sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;--wrap:1280px}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html{background:#030b11;scroll-behavior:smooth}
-body{margin:0;min-height:100vh;overflow-x:hidden;color:var(--text);font:15px/1.55 var(--sans);background:radial-gradient(900px 520px at 88% -5%,rgba(34,211,238,.16),transparent 62%),radial-gradient(800px 600px at -8% 35%,rgba(8,145,178,.13),transparent 60%),#030b11;-webkit-font-smoothing:antialiased}
-svg{display:block}
-button{font-family:inherit}
+html{background:var(--bg);scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;overflow-x:clip;background:var(--bg);color:var(--text);font:14px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,p,dl,dd,dt,fieldset,legend{margin:0;padding:0}
+button,input{font-family:inherit}
+button{color:inherit}
+svg{display:block;flex:none}
+::selection{background:rgba(210,171,99,.3);color:#fff}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.wrap{width:100%;max-width:1180px;margin:0 auto;padding-inline:clamp(16px,4vw,32px)}
-.top{padding-top:clamp(20px,4vw,34px)}
-.head{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:13px;min-width:0}
-.mark{display:grid;place-items:center;flex:none;width:50px;height:50px;border:1px solid rgba(103,232,249,.28);border-radius:16px;background:radial-gradient(circle at 30% 20%,rgba(103,232,249,.2),rgba(7,23,32,.9));box-shadow:0 0 30px rgba(34,211,238,.15)}
-.mark svg{width:34px;height:34px}
-h1{margin:0;font-size:clamp(1.6rem,3.2vw,2rem);font-weight:750;line-height:1.05;letter-spacing:.01em;color:#eefcff;background:linear-gradient(98deg,#f4fdff 15%,#a9f0ff 60%,#38d5ea);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.brand p{margin:4px 0 0;color:var(--mut);font-size:.79rem;letter-spacing:.16em;line-height:1.4}
-.state{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.pill{display:inline-flex;align-items:center;gap:7px;height:33px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:rgba(6,22,31,.7);color:var(--mut);font-size:.74rem;white-space:nowrap}
-.pill i{flex:none;width:7px;height:7px;border-radius:50%;background:#5c7784}
-.restart{height:33px;padding:0 12px;border:1px solid rgba(251,191,36,.34);border-radius:99px;background:rgba(58,38,9,.34);color:#ffe9c4;font:inherit;font-size:.72rem;font-weight:650;line-height:1;white-space:nowrap;cursor:pointer;transition:opacity .15s,filter .15s,background .15s,border-color .15s}
-.restart:hover:not(:disabled){border-color:rgba(251,191,36,.6);background:rgba(58,38,9,.52)}
-.restart:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
-.restart:disabled{opacity:.42;cursor:not-allowed}
-#mode[data-state=idle] i,#link[data-state=on] i{background:var(--teal)}
-#mode[data-state=scan] i,#mode[data-state=boot] i,#link[data-state=boot] i{background:var(--cy2);animation:pulse 1.1s infinite}
-#mode[data-state=attack]{color:#ffe1b0;border-color:rgba(251,191,36,.34);background:rgba(52,32,8,.42)}
-#mode[data-state=attack] i{background:var(--amber);animation:pulse .8s infinite}
-#mode[data-state=offline]{color:#ffd0d7;border-color:rgba(251,113,133,.34);background:rgba(58,19,27,.42)}
-#mode[data-state=offline] i,#link[data-state=off] i{background:var(--rose)}
-#link[data-state=off]{color:#ffd0d7;border-color:rgba(251,113,133,.3)}
-.meta{display:grid;grid-template-columns:1.25fr 1fr .6fr 1.35fr;gap:1px;margin-top:20px;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:rgba(125,211,252,.12)}
-.meta>div{min-width:0;padding:12px 16px;background:linear-gradient(180deg,#081b26,#05131b)}
-.ml{display:block;margin-bottom:3px;color:var(--dim);font-size:.65rem;letter-spacing:.1em}
-.mv{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.97rem;font-weight:650;line-height:1.45}
-.mv.mono{font-size:.87rem}
-.caps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:25px}
-.cap{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:var(--mut);font-size:.69rem}
-.cap i{flex:none;width:6px;height:6px;border-radius:50%;background:#566f7b}
-.cap b{font-weight:650;color:var(--mut)}
-.cap[data-on="1"] i{background:var(--teal);box-shadow:0 0 7px rgba(45,212,191,.6)}
-.cap[data-on="1"] b{color:#93f3e7}
-.cap[data-on="0"] i{background:var(--rose)}
-.cap[data-on="0"] b{color:#ffb4be}
-.offline{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;margin-top:14px;padding:10px 13px;border:1px solid rgba(251,113,133,.36);border-radius:12px;background:rgba(77,23,34,.42);font-size:.79rem}
-.offline strong{color:#fff0f2;font-weight:650}
-.offline span{color:#e6aeb6;font-size:.72rem}
-.notice{margin:14px 0 0;padding:10px 13px;border:1px solid rgba(103,232,249,.16);border-radius:12px;background:linear-gradient(90deg,rgba(8,46,58,.52),rgba(6,22,31,.42));color:#b6d4df;font-size:.78rem;line-height:1.65}
-.notice strong{margin-right:6px;color:var(--text);font-weight:650}
-.notice code{padding:1px 5px;border-radius:4px;background:rgba(103,232,249,.09);color:#c9f8ff;font:.9em var(--mono);white-space:nowrap}
-.msg{display:flex;gap:8px;align-items:flex-start;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:11px;background:rgba(6,22,31,.62);color:#d9eef4;font-size:.78rem;line-height:1.55;overflow-wrap:anywhere}
-.msg::before{content:"";flex:none;width:6px;height:6px;margin-top:6px;border-radius:50%;background:var(--cy2)}
-.msg[data-tone=ok]{border-color:rgba(45,212,191,.3);background:rgba(11,52,48,.34);color:#d3fff8}
-.msg[data-tone=ok]::before{background:var(--teal)}
-.msg[data-tone=warn]{border-color:rgba(251,191,36,.3);background:rgba(58,38,9,.34);color:#ffe9c4}
-.msg[data-tone=warn]::before{background:var(--amber)}
-.msg[data-tone=err]{border-color:rgba(251,113,133,.34);background:rgba(68,20,29,.36);color:#ffe1e5}
-.msg[data-tone=err]::before{background:var(--rose)}
-.grid{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:16px}
-.panel{padding:clamp(15px,2.2vw,22px);border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(8,27,37,.86),rgba(5,16,23,.88));box-shadow:0 22px 52px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.03)}
-.ph{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.ph small{display:block;margin-bottom:3px;color:var(--cy2);font-size:.64rem;font-weight:650;letter-spacing:.13em}
-h2{margin:0;font-size:clamp(1.12rem,2vw,1.35rem);font-weight:690;line-height:1.25;letter-spacing:.01em}
-.tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.count{padding:5px 9px;border:1px solid var(--line);border-radius:99px;background:rgba(6,21,29,.5);color:var(--mut);font-size:.69rem;white-space:nowrap}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid transparent;border-radius:11px;background:rgba(8,25,34,.7);color:var(--text);font:inherit;font-size:.84rem;font-weight:650;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .15s,filter .15s,background .15s,border-color .15s}
-.btn:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
-.btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none}
-.btn.primary{color:#03222b;border-color:rgba(165,243,252,.65);background:linear-gradient(135deg,#a5f3fc,#22d3ee 55%,#06b6d4);box-shadow:0 8px 20px rgba(34,211,238,.17),inset 0 1px 0 rgba(255,255,255,.35)}
-.btn.primary:hover:not(:disabled){filter:brightness(1.07)}
-.btn.stop{min-width:86px;color:#ffd6dc;border-color:rgba(251,113,133,.36);background:rgba(251,113,133,.08)}
-.btn.stop:not(:disabled){border-color:rgba(251,113,133,.62);background:rgba(251,113,133,.16);box-shadow:0 0 20px rgba(251,113,133,.12)}
-.scan-state{display:flex;align-items:center;gap:8px;margin-top:12px;padding:9px 12px;border:1px solid rgba(103,232,249,.2);border-radius:11px;background:rgba(9,40,52,.42);color:#bdeaf4;font-size:.76rem;line-height:1.5}
-.spinner{flex:none;width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .75s linear infinite}
-.ap-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}
-.ap{display:block;position:relative;width:100%;padding:10px 12px 10px 15px;border:1px solid rgba(125,211,252,.09);border-radius:11px;background:rgba(6,21,30,.48);color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .15s,background .15s,box-shadow .15s}
-.ap:hover{border-color:rgba(103,232,249,.26);background:rgba(9,34,45,.64)}
-.ap:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
-.ap[aria-pressed=true]{border-color:rgba(103,232,249,.55);background:linear-gradient(100deg,rgba(34,211,238,.13),rgba(7,26,35,.74));box-shadow:inset 3px 0 0 var(--cy),0 0 22px rgba(34,211,238,.06)}
-.ap:disabled{cursor:default;opacity:.7}
-.ap:disabled:hover{border-color:rgba(125,211,252,.09);background:rgba(6,21,30,.48)}
-.ap-top{display:flex;align-items:center;gap:8px;min-width:0}
-.ap-name{min-width:0;font-size:.88rem;font-weight:620;line-height:1.35;overflow-wrap:anywhere}
-.ap-meta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px;margin-top:3px;color:var(--mut);font-size:.69rem}
-.ap-bssid{font-size:.69rem;color:#acc6d1}
-.ap-ch,.ap-rssi{white-space:nowrap}
-.sec{display:inline-flex;flex:none;align-items:center;padding:1px 6px;border:1px solid rgba(94,234,212,.22);border-radius:99px;background:rgba(45,212,191,.08);color:#9df3e6;font-size:.63rem;white-space:nowrap}
-.sec.open{border-color:rgba(251,191,36,.24);background:rgba(251,191,36,.06);color:#fcd58a}
-.empty{margin-top:14px;padding:22px 14px;border:1px dashed rgba(125,211,252,.17);border-radius:13px;background:rgba(5,18,25,.35);color:var(--mut);text-align:center;font-size:.76rem;line-height:1.6}
-.empty b{display:block;margin-bottom:3px;color:var(--text);font-size:.86rem;font-weight:620}
+.wrap{width:100%;max-width:var(--wrap);margin:0 auto;padding-left:clamp(14px,3vw,28px);padding-right:clamp(14px,3vw,28px)}
+.mast{border-top:2px solid var(--accent);border-bottom:1px solid var(--line);background:var(--bg)}
+.mast-in{display:flex;align-items:center;justify-content:space-between;gap:12px 28px;flex-wrap:wrap;padding-top:16px;padding-bottom:16px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand-mark{display:grid;place-items:center;flex:none;width:35px;height:35px;border:1px solid #3a3b2e;background:var(--accent-soft);color:var(--accent)}
+.brand-mark svg{width:24px;height:24px}
+.brand-name{font-size:19px;font-weight:650;line-height:1.1;letter-spacing:.01em;color:var(--text)}
+.brand-sub{margin-top:3px;font-size:10.5px;line-height:1.2;letter-spacing:.16em;color:var(--dim)}
+.status-cluster{display:flex;align-items:center;flex-wrap:wrap;gap:7px 0;min-width:0}
+.status{display:flex;flex-direction:column;gap:3px;min-width:0;padding:0 16px;border-left:1px solid var(--line)}
+.status:first-child{padding-left:0;border-left:0}
+.status-k{font-size:10.5px;line-height:1.25;letter-spacing:.12em;color:var(--dim);white-space:nowrap}
+.status-v{display:flex;align-items:center;gap:6px;font-size:12.5px;line-height:1.35;color:var(--text);white-space:nowrap}
+.dot{flex:none;width:6px;height:6px;background:var(--dim)}
+#mode[data-state=scan] .dot,#mode[data-state=boot] .dot,#link[data-state=boot] .dot{background:var(--accent);animation:blink 1.2s steps(2,end) infinite}
+#mode[data-state=attack] .dot,#mode[data-state=offline] .dot,#link[data-state=off] .dot{background:var(--danger);animation:blink 1s steps(2,end) infinite}
+#link[data-state=on] .dot{background:var(--accent)}
+#mode[data-state=scan] .status-v{color:var(--accent-strong)}
+#mode[data-state=attack] .status-v,#mode[data-state=offline] .status-v,#link[data-state=off] .status-v{color:var(--danger-text)}
+.status-cluster .btn{margin-left:17px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 13px;border:1px solid var(--line-strong);border-radius:2px;background:transparent;color:var(--text);font-size:12.5px;font-weight:500;line-height:1;letter-spacing:.01em;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .14s,border-color .14s,color .14s,opacity .14s}
+.btn:hover:not(:disabled){background:var(--bg-3);border-color:#4d5a5d}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-restart{height:32px;padding:0 11px;font-size:11.5px;color:#e8b4ae;border-color:rgba(221,101,92,.34);background:transparent}
+.btn-restart:hover:not(:disabled){background:var(--danger-soft);border-color:var(--danger);color:#f6c3be}
+.btn-scan{height:33px;padding:0 12px;font-size:12px;color:var(--accent-strong);border-color:rgba(210,171,99,.42);background:var(--accent-soft)}
+.btn-scan:hover:not(:disabled){background:rgba(210,171,99,.16);border-color:var(--accent);color:#f0d196}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:650}
+.btn-primary:hover:not(:disabled){background:var(--accent-strong);border-color:var(--accent-strong);color:var(--accent-ink)}
+.btn-stop{border-color:rgba(221,101,92,.55);color:#f0aaa4;background:transparent}
+.btn-stop:hover:not(:disabled){background:var(--danger-soft);border-color:var(--danger);color:#f6c0bb}
+.btn-sm{height:29px;padding:0 9px;font-size:11.5px;color:var(--muted);border-color:var(--line-strong);background:transparent}
+.btn-sm:hover:not(:disabled){color:var(--text)}
+.meta{display:grid;grid-template-columns:1.3fr 1fr .55fr 1.35fr;margin-top:14px;border:1px solid var(--line);background:var(--bg-2)}
+.meta-c{min-width:0;padding:9px 14px}
+.meta-c+.meta-c{border-left:1px solid var(--line)}
+.meta-k{display:block;margin-bottom:3px;font-size:10.5px;line-height:1.3;letter-spacing:.12em;color:var(--dim)}
+.meta-v{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;line-height:1.45;color:var(--text)}
+.meta-v.mono{font-size:12px}
+.caps{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;min-height:20px}
+.cap{display:inline-flex;align-items:center;gap:5px;font-size:11px;line-height:1.45;color:var(--muted);white-space:nowrap}
+.cap i{flex:none;width:5px;height:5px;background:var(--dim)}
+.cap b{font-weight:500;color:var(--dim)}
+.cap[data-on="1"] i{background:var(--accent)}
+.cap[data-on="1"] b{color:var(--accent-strong)}
+.cap[data-on="0"] i{background:var(--danger)}
+.cap[data-on="0"] b{color:#e9aaa4}
+.offline{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;margin-top:12px;padding:8px 12px;border:1px solid rgba(221,101,92,.4);border-left:2px solid var(--danger);background:var(--danger-soft);font-size:12px;line-height:1.55}
+.offline strong{color:#f5c2bd;font-weight:600}
+.offline span{color:#ca9e9a;font-size:11px}
+.notice{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;margin-top:12px;padding:8px 12px;border:1px solid var(--line);border-left:2px solid var(--accent);background:var(--bg-2);color:var(--muted);font-size:11.5px;line-height:1.65}
+.notice strong{flex:none;color:var(--text);font-size:11.5px;font-weight:600;letter-spacing:.04em}
+.notice code{padding:0;border:0;background:transparent;color:#dfccab;font:11px/1.5 var(--mono);white-space:nowrap}
+.msg{display:flex;gap:8px;align-items:flex-start;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-left:2px solid var(--accent);background:var(--bg-2);color:#d7dcd9;font-size:11.5px;line-height:1.6;overflow-wrap:anywhere}
+.msg::before{content:"";flex:none;width:5px;height:5px;margin-top:.55em;background:var(--accent)}
+.msg[data-tone=warn]{color:#e2cc9f}
+.msg[data-tone=err]{border-left-color:var(--danger);color:#f2b3ac}
+.msg[data-tone=err]::before{background:var(--danger)}
+.work{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,.9fr);grid-template-areas:"scan control" "log control";gap:14px;align-items:start;margin-top:14px}
+.scan{grid-area:scan}
+.control{grid-area:control;min-width:0}
+.logpanel{grid-area:log;min-width:0}
+@media (min-width:981px) and (min-height:900px){.control{position:sticky;top:14px}}
+.panel{min-width:0;padding:16px;border:1px solid var(--line);background:var(--bg-2)}
+.phead{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ptitle{min-width:0}
+.pkicker{display:flex;align-items:center;gap:7px;margin-bottom:5px;font-size:10.5px;line-height:1.2;letter-spacing:.14em;color:var(--dim);white-space:nowrap}
+.pnum{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--accent)}
+.pnum::after{content:"";display:block;width:16px;height:1px;background:var(--line-strong)}
+h2{font-size:17px;font-weight:600;line-height:1.25;letter-spacing:.01em;color:var(--text)}
+.ptools{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.count{font-size:11px;line-height:1.4;color:var(--dim);white-space:nowrap}
+.scan-state{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:7px 10px;border:1px solid rgba(210,171,99,.28);background:var(--accent-soft);color:#e5d1a8;font-size:11.5px;line-height:1.5}
+.spinner{flex:none;width:11px;height:11px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.ap-table{border:1px solid var(--line);background:var(--inset)}
+.ap-head,.ap{display:grid;grid-template-columns:minmax(90px,1.5fr) 140px 38px 104px 46px 32px;grid-template-areas:"name bssid ch rssi sec pick";align-items:center;gap:10px}
+.ap-head{padding:7px 10px;border-bottom:1px solid var(--line);background:var(--bg);color:var(--dim);font-size:10.5px;letter-spacing:.08em;line-height:1.4}
+.ap-list{max-height:384px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#343c3f transparent}
+.ap-list::-webkit-scrollbar{width:8px;height:8px}
+.ap-list::-webkit-scrollbar-track{background:var(--inset)}
+.ap-list::-webkit-scrollbar-thumb{background:#2f373a;border:2px solid var(--inset)}
+.ap{position:relative;width:100%;min-height:40px;padding:8px 10px;border:0;border-bottom:1px solid var(--line-soft);border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .12s}
+.ap:last-child{border-bottom:0}
+.ap:hover{background:var(--bg-3)}
+.ap:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ap[aria-pressed="true"]{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
+.ap[aria-pressed="true"] .ap-pick{color:var(--accent-strong)}
+.ap:disabled{cursor:default;opacity:.62}
+.ap[aria-pressed="true"]:disabled{opacity:1}
+.ap-name{grid-area:name;min-width:0;font-size:13px;font-weight:600;line-height:1.35;color:var(--text);overflow-wrap:anywhere}
+.ap-bssid{grid-area:bssid;overflow:hidden;font-size:11px;color:var(--muted);white-space:nowrap;text-overflow:ellipsis}
+.ap-ch{grid-area:ch;font-size:11px;color:var(--muted)}
+.ap-ch-k,.ap-rssi-k{display:none}
+.ap-rssi{grid-area:rssi;display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);white-space:nowrap}
+.sig{display:inline-flex;align-items:flex-end;gap:2px;height:10px}
+.sig i{display:block;width:2px;background:#343c3e}
+.sig i:nth-child(1){height:3px}
+.sig i:nth-child(2){height:5px}
+.sig i:nth-child(3){height:7px}
+.sig i:nth-child(4){height:10px}
+.sig i[data-on="1"]{background:var(--accent)}
+.sec{grid-area:sec;display:inline-flex;align-items:center;gap:5px;font-size:10.5px;line-height:1.45;color:var(--muted);white-space:nowrap}
+.sec::before{content:"";flex:none;width:5px;height:5px;background:currentColor}
+.sec.open{color:var(--accent-strong)}
+.ap-pick{grid-area:pick;justify-self:end;font-size:10.5px;line-height:1.4;color:var(--dim);white-space:nowrap}
+.empty{margin-top:8px;padding:28px 16px;border:1px dashed var(--line);background:var(--inset);text-align:center;font-size:11.5px;line-height:1.7;color:var(--dim)}
+.empty b{display:block;margin-bottom:3px;color:var(--text);font-size:13px;font-weight:600}
 .empty p{margin:0}
-.scan-foot{margin:10px 0 0;color:var(--dim);font-size:.67rem;line-height:1.5}
-.badge{display:inline-flex;align-items:center;min-height:25px;padding:0 9px;border:1px solid var(--line);border-radius:99px;background:rgba(6,21,29,.55);color:var(--mut);font-size:.65rem;white-space:nowrap}
-.badge[data-state=on]{color:#ffe1b0;border-color:rgba(251,191,36,.42);background:rgba(60,38,10,.42)}
-.target{margin-top:14px;padding:11px 13px;border:1px solid var(--line);border-radius:13px;background:rgba(5,19,27,.55);font-size:.76rem}
+.scan-foot{margin:10px 0 0;font-size:11px;line-height:1.55;color:var(--dim);overflow-wrap:anywhere}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--line-strong);border-radius:1px;color:var(--dim);font-size:10.5px;line-height:1.4;letter-spacing:.04em;white-space:nowrap}
+.badge::before{content:"";flex:none;width:5px;height:5px;background:currentColor}
+.badge[data-state=on]{border-color:rgba(221,101,92,.45);background:var(--danger-soft);color:var(--danger-text)}
+.target{margin-top:2px;padding:10px 12px;border:1px solid var(--line);background:var(--inset)}
 .target[data-empty=true]{border-style:dashed}
-.t-empty b{display:block;margin-bottom:1px;color:var(--text);font-size:.84rem;font-weight:620}
-.t-empty span{color:var(--mut);font-size:.72rem}
-.t-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
-.t-label{color:var(--cy2);font-size:.64rem;letter-spacing:.1em}
-.t-ssid{display:block;margin-bottom:3px;font-size:1rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
-.t-meta{display:flex;flex-wrap:wrap;gap:3px 11px;color:var(--mut);font-size:.69rem}
-.t-meta b{color:#cfe9f2;font-weight:600;font-variant-numeric:tabular-nums}
-.t-meta .mono{font-size:.69rem}
-.lbl{display:block;margin:13px 0 5px;color:#c3dce5;font-size:.72rem;font-weight:600}
-.lbl em{margin-left:4px;padding:1px 5px;border:1px solid var(--line);border-radius:99px;color:var(--dim);font-size:.62rem;font-style:normal;font-weight:500}
-#station{width:100%;height:43px;padding:0 11px;border:1px solid rgba(125,211,252,.16);border-radius:11px;background:rgba(4,16,23,.72);color:var(--text);font:.78rem var(--mono);letter-spacing:.02em;outline:none;transition:border-color .15s,box-shadow .15s}
-#station::placeholder{color:#5c7c89;font-family:var(--sans);font-size:.73rem;letter-spacing:0;opacity:1}
-#station:focus{border-color:rgba(103,232,249,.58);box-shadow:0 0 0 3px rgba(34,211,238,.1)}
-#station[aria-invalid=true]{border-color:rgba(251,113,133,.6);box-shadow:0 0 0 3px rgba(251,113,133,.08)}
-.help,.err{margin:5px 0 0;font-size:.67rem;line-height:1.5}
+.t-empty{display:flex;flex-direction:column;gap:3px}
+.t-empty b{font-size:13px;font-weight:600;line-height:1.4;color:var(--text)}
+.t-empty span{font-size:11px;line-height:1.55;color:var(--dim)}
+.t-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.t-label{font-size:10.5px;line-height:1.4;letter-spacing:.1em;color:var(--accent)}
+.t-ssid{display:block;margin:4px 0 7px;font-size:15px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.t-meta{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:2px 14px;margin:0}
+.t-meta dt{font-size:10px;line-height:1.4;letter-spacing:.04em;color:var(--dim)}
+.t-meta dd{margin:0;font-size:11px;line-height:1.45;color:var(--text);overflow-wrap:anywhere}
+.t-meta dd.mono{font-size:11px}
+.t-meta dd b{font-weight:500}
+.t-meta .mono{font-family:var(--mono)}
+.lbl{display:flex;align-items:center;gap:7px;margin:14px 0 6px;font-size:12px;font-weight:500;line-height:1.4;color:var(--muted)}
+.opt{font-size:10px;font-weight:400;letter-spacing:.04em;color:var(--dim)}
+#station{display:block;width:100%;height:40px;padding:0 10px;border:1px solid var(--line-control);border-radius:2px;background:var(--inset);color:var(--text);font:12.5px/1.4 var(--mono);letter-spacing:.02em;outline:none;transition:border-color .14s}
+#station::placeholder{color:var(--dim);font-family:var(--sans);font-size:11.5px;letter-spacing:0;opacity:1}
+#station:hover{border-color:#647175}
+#station:focus-visible{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+#station[aria-invalid=true]{border-color:var(--danger)}
+#station[aria-invalid=true]:focus-visible{outline-color:var(--danger)}
+.help,.err{margin:6px 0 0;font-size:11px;line-height:1.6}
 .help{color:var(--dim)}
-.err{color:#ffb3bf}
-fieldset{margin:13px 0 0;padding:0;border:0;min-width:0}
-legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:600}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-.seg label{position:relative;cursor:pointer}
-.seg input{position:absolute;width:1px;height:1px;opacity:0}
-.seg span{display:flex;align-items:center;justify-content:center;height:38px;border:1px solid rgba(125,211,252,.14);border-radius:9px;background:rgba(5,19,27,.55);color:var(--mut);font-size:.76rem;font-weight:600;transition:border-color .15s,background .15s,color .15s}
-.seg label:hover span{border-color:rgba(103,232,249,.34);color:var(--text)}
-.seg input:checked+span{border-color:rgba(103,232,249,.66);background:linear-gradient(180deg,rgba(34,211,238,.2),rgba(34,211,238,.08));color:#e7fdff;box-shadow:inset 0 0 0 1px rgba(103,232,249,.16)}
-.seg input:focus-visible+span{outline:2px solid var(--cy);outline-offset:2px}
+.err{color:var(--danger-text)}
+fieldset{border:0;min-width:0;margin:14px 0 0}
+legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--muted)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line-control);background:var(--inset)}
+.seg label{position:relative;display:block;cursor:pointer}
+.seg label+label{border-left:1px solid var(--line)}
+.seg input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;justify-content:center;height:36px;color:var(--muted);font-size:12px;font-weight:500;line-height:1;transition:background .12s,color .12s}
+.seg label:hover span{background:var(--bg-3);color:var(--text)}
+.seg input:checked+span{background:var(--accent);color:var(--accent-ink);font-weight:650}
+.seg input:focus-visible+span{outline:2px solid var(--text);outline-offset:-3px}
 .actions{display:flex;gap:8px;margin-top:16px}
-.actions .primary{flex:1;min-height:46px;font-size:.9rem}
-.actions .stop{min-height:46px}
-.hint{position:relative;min-height:1.55em;margin:9px 0 0;padding-left:13px;color:var(--mut);font-size:.69rem;line-height:1.55}
-.hint::before{content:"";position:absolute;left:0;top:.55em;width:5px;height:5px;border-radius:50%;background:var(--cy2)}
-.hint[data-tone=ok]{color:#a5e8e2}
-.hint[data-tone=ok]::before{background:var(--teal)}
-.hint[data-tone=bad]{color:#ffb1bd}
-.hint[data-tone=bad]::before{background:var(--rose)}
-.live{margin-top:14px;padding:12px 13px;border:1px solid rgba(251,191,36,.26);border-radius:13px;background:linear-gradient(160deg,rgba(50,31,8,.52),rgba(8,21,27,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
-.live-head{display:flex;align-items:center;gap:7px;margin-bottom:7px;color:#ffe0ae;font-size:.75rem;font-weight:620}
-.live-badge{padding:1px 6px;border-radius:99px;background:var(--amber);color:#1c1202;font-size:.6rem;font-weight:650;letter-spacing:.06em}
-.live-main{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.cd{display:flex;align-items:baseline;gap:4px}
-.cd small{color:#b99f78;font-size:.65rem}
-.cd b{color:#fff4df;font-size:2.1rem;font-weight:700;line-height:.95;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-shadow:0 0 20px rgba(251,191,36,.22)}
-.cd span{color:#d7b98a;font-size:.7rem}
-.stats{display:flex;gap:16px;margin-left:auto}
-.stats div{display:flex;flex-direction:column;gap:1px;min-width:48px}
-.stats small{color:#b99f78;font-size:.62rem;letter-spacing:.03em}
-.stats b{color:#f5ead4;font-family:var(--mono);font-size:.96rem;font-weight:600;font-variant-numeric:tabular-nums}
-.live-meta{margin:8px 0 0;padding-top:7px;border-top:1px solid rgba(251,191,36,.14);color:#d2b98f;font-size:.67rem;line-height:1.55;overflow-wrap:anywhere}
-.site{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px;margin-top:16px;padding-top:14px;padding-bottom:24px;color:var(--dim);font-size:.65rem;line-height:1.6}
+.actions .btn{min-height:44px}
+.actions .btn-primary{flex:1;font-size:13.5px}
+.actions .btn-stop{width:82px}
+.hint{position:relative;min-height:1.6em;margin:10px 0 0;padding-left:12px;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.hint::before{content:"";position:absolute;left:0;top:.58em;width:4px;height:4px;background:var(--dim)}
+.hint[data-tone=ok]{color:#d8d0bd}
+.hint[data-tone=ok]::before{background:var(--accent)}
+.hint[data-tone=bad]{color:var(--danger-text)}
+.hint[data-tone=bad]::before{background:var(--danger)}
+.live{margin-top:14px;padding:11px 12px 10px;border:1px solid rgba(221,101,92,.38);border-left:3px solid var(--danger);background:#120f0e}
+.live-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:11.5px;font-weight:600;line-height:1.4;color:#e8c1bc;letter-spacing:.02em}
+.live-badge{padding:1px 5px;border:1px solid rgba(221,101,92,.5);color:var(--danger-text);font-size:10px;font-weight:500;line-height:1.45;letter-spacing:.04em}
+.live-main{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.cd{display:flex;align-items:baseline;gap:5px}
+.cd small{font-size:10.5px;color:var(--dim)}
+.cd b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:32px;font-weight:600;line-height:1;letter-spacing:-.02em;color:#f6ebe4}
+.cd span{font-size:10.5px;color:var(--dim)}
+.stats{display:flex;gap:16px}
+.stats div{display:flex;flex-direction:column;gap:1px;min-width:46px}
+.stats div+div{padding-left:14px;border-left:1px solid var(--line)}
+.stats small{font-size:10px;line-height:1.4;color:var(--dim)}
+.stats b{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:14px;font-weight:500;line-height:1.4;color:#f0e6df}
+.live-meta{margin:9px 0 0;padding-top:8px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.log-head{align-items:flex-end}
+.log-ctrls{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.log-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;line-height:1.4;color:var(--muted);white-space:nowrap}
+.log-status i{flex:none;width:5px;height:5px;background:var(--dim)}
+.log-status[data-state=open]{color:var(--accent-strong)}
+.log-status[data-state=open] i{background:var(--accent)}
+.log-status[data-state=connecting] i{background:var(--accent);animation:blink 1.2s steps(2,end) infinite}
+.log-status[data-state=closed]{color:var(--danger-text)}
+.log-status[data-state=closed] i{background:var(--danger)}
+.log-retry{color:var(--dim);font-size:10.5px}
+.log-view{position:relative;height:clamp(260px,36vh,330px);padding:5px 0;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);background:#080a0b;color:#b9c0bd;font:11.5px/1.65 var(--mono);scrollbar-width:thin;scrollbar-color:#343c3f #080a0b;outline:none}
+.log-view:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.log-view::-webkit-scrollbar{width:9px;height:9px}
+.log-view::-webkit-scrollbar-track{background:#080a0b}
+.log-view::-webkit-scrollbar-thumb{background:#2f373a;border:2px solid #080a0b}
+.log-empty{margin:0;padding:30px 16px;text-align:center;color:var(--dim);font:11.5px/1.8 var(--sans);letter-spacing:.02em}
+.log-line{padding:1px 14px 1px 10px;border-left:2px solid transparent;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;tab-size:4}
+.log-line[data-sev=E]{border-left-color:var(--danger);background:rgba(221,101,92,.065);color:#edb0aa}
+.log-line[data-sev=W]{border-left-color:var(--accent);background:rgba(210,171,99,.055);color:#e4ce9e}
+.log-line[data-sev=I]{color:#c6ccca}
+.log-line[data-sev=D],.log-line[data-sev=V]{color:#9aa3a0}
+.log-foot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:10.5px;line-height:1.6;color:var(--dim)}
+.log-follow{display:inline-flex;align-items:center;gap:5px;color:var(--accent-strong);white-space:nowrap}
+.log-follow::before{content:"";flex:none;width:5px;height:5px;background:var(--accent)}
+.log-follow[data-follow="false"]{color:var(--muted)}
+.log-follow[data-follow="false"]::before{background:transparent;border:1px solid var(--muted)}
+.log-legend{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 10px;white-space:nowrap;font-family:var(--mono);font-size:10px}
+.lv{display:inline-flex;align-items:center;gap:4px}
+.lv::before{content:"";flex:none;width:5px;height:5px;background:currentColor}
+.lv-e{color:#e79a93}
+.lv-w{color:var(--accent-strong)}
+.lv-i{color:#c6ccca}
+.log-cap{margin-left:auto;color:var(--dim);line-height:1.6}
+.site{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-top:18px;padding-top:12px;padding-bottom:24px;border-top:1px solid var(--line-soft);color:var(--dim);font-size:10.5px;line-height:1.6}
 .site p{margin:0}
+@keyframes blink{0%,55%{opacity:1}56%,100%{opacity:.25}}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes pulse{50%{opacity:.3}}
-@media (max-width:1000px){.grid{grid-template-columns:1fr}}
-@media (max-width:820px){.meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:600px){
-.top{padding-top:18px}
-.head{gap:10px}
-.brand{gap:10px}
-.mark{width:44px;height:44px;border-radius:14px}
-.mark svg{width:30px;height:30px}
-.brand p{font-size:.72rem;letter-spacing:.1em}
-.state{width:100%}
-.meta>div{padding:10px 12px}
-.panel{padding:14px;border-radius:16px}
-.tools{width:100%}
-.tools .btn{flex:1}
-.notice{font-size:.74rem}
-.stats{gap:10px}
+@media (max-width:980px){
+.work{grid-template-columns:minmax(0,1fr);grid-template-areas:"scan" "control" "log"}
+.control{position:static}
 }
-@media (max-width:380px){.seg span{height:36px}.cd b{font-size:1.9rem}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:820px){
+.meta{grid-template-columns:repeat(2,minmax(0,1fr))}
+.meta-c:nth-child(3){border-left:0}
+.meta-c:nth-child(n+3){border-top:1px solid var(--line)}
+}
+@media (max-width:640px){
+.ap-head{display:none}
+.ap{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"name name sec" "bssid bssid bssid" "ch rssi pick";gap:3px 10px;padding:9px 10px;min-height:0}
+.ap-name{font-size:13px}
+.ap-ch-k,.ap-rssi-k{display:inline;font-family:var(--sans);font-size:10.5px;font-weight:400;letter-spacing:0;color:var(--dim)}
+.ap-ch-k{margin-right:4px}
+.ap-rssi{gap:5px}
+.ap-rssi{justify-self:start}
+.ap-pick{justify-self:end}
+}
+@media (max-width:560px){
+.mast-in{padding-top:12px;padding-bottom:12px;gap:10px 16px}
+.brand-mark{width:32px;height:32px}
+.brand-name{font-size:18px}
+.status-cluster{width:100%;gap:7px 0}
+.status{padding:0 14px}
+.status-cluster .btn{margin-left:auto}
+.btn-restart{height:36px;padding:0 12px}
+.btn-scan{height:38px}
+.btn-sm{height:34px}
+#station{height:42px}
+.seg span{height:38px}
+.panel{padding:13px}
+.phead{gap:8px 12px}
+.ptools{width:100%}
+.ptools .btn-scan{flex:1}
+.log-ctrls{width:100%}
+.log-ctrls .btn-sm{flex:1}
+.log-head{align-items:flex-start}
+.log-cap{margin-left:0;flex-basis:100%}
+.wrap{padding-left:14px;padding-right:14px}
+.site{padding-bottom:20px}
+}
+@media (max-width:380px){
+.brand-name{font-size:17px}
+.status{padding:0 11px}
+.status-k{letter-spacing:.08em}
+.seg span{height:36px;font-size:11.5px}
+.cd b{font-size:29px}
+.t-meta{gap:2px 10px}
+}
+@media (prefers-reduced-motion:reduce){
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
 </style>
 </head>
 <body>
-<header class="wrap top">
-  <div class="head">
+<header class="mast">
+  <div class="wrap mast-in">
     <div class="brand">
-      <span class="mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" focusable="false"><defs><linearGradient id="nzGrad" x1="10" y1="8" x2="38" y2="42" gradientUnits="userSpaceOnUse"><stop stop-color="#b9f8ff"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#0e7490"/></linearGradient></defs><circle cx="24" cy="24" r="21" stroke="url(#nzGrad)" stroke-opacity=".55" stroke-width="1.4"/><path d="M24 8c2.4 5.7 7.4 8.7 7.4 15.5A7.4 7.4 0 0 1 24 31a7.4 7.4 0 0 1-7.4-7.5c0-3.4 1.8-5.1 3.4-8.2.7 1.8 1.6 3 2.7 3.8-.4-3.8.3-7.2 1.3-11.1Z" fill="url(#nzGrad)" fill-opacity=".9"/><circle cx="24" cy="24" r="2.6" fill="#04141c" stroke="#b9f8ff" stroke-width="1"/><path d="M10 35.5c4 2.6 8.7 4 14 4s10-1.4 14-4" stroke="url(#nzGrad)" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-      <div>
-        <h1>NezhaCyber</h1>
-        <p>Wi-Fi 实验室控制台</p>
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" focusable="false"><circle cx="12" cy="12" r="7.25" stroke="currentColor" stroke-width="1.2"/><path d="M12 2.75v4.25M12 17v4.25M2.75 12H7M17 12h4.25" stroke="currentColor" stroke-width="1.2"/><path d="M12 8.4l3.1 3.1-3.1 4.1-3.1-4.1L12 8.4Z" fill="currentColor"/><path d="M5.5 5.5l2.55 2.55M18.5 5.5l-2.55 2.55M5.5 18.5l2.55-2.55M18.5 18.5l-2.55-2.55" stroke="currentColor" stroke-width="1" opacity=".55"/></svg></span>
+      <div class="brand-text">
+        <h1 class="brand-name">NezhaCyber</h1>
+        <p class="brand-sub">无线安全操作台</p>
       </div>
     </div>
-    <div class="state">
-      <span id="mode" class="pill" data-state="boot" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="modeText">正在连接…</span></span>
-      <span id="link" class="pill" data-state="boot"><i aria-hidden="true"></i><span id="linkText">链路检测中</span></span>
-      <button id="restartBtn" class="restart" type="button" title="调试：立即热重启 ESP32-S3，正在进行的扫描或 Deauth 会中断" disabled>热重启</button>
+    <div class="status-cluster">
+      <div class="status" id="mode" data-state="boot" role="status" aria-live="polite">
+        <span class="status-k">运行状态</span>
+        <span class="status-v"><i class="dot" aria-hidden="true"></i><span id="modeText">正在连接…</span></span>
+      </div>
+      <div class="status" id="link" data-state="boot">
+        <span class="status-k">管理链路</span>
+        <span class="status-v"><i class="dot" aria-hidden="true"></i><span id="linkText">链路检测中</span></span>
+      </div>
+      <button id="restartBtn" class="btn btn-restart" type="button" title="调试：立即热重启 ESP32-S3，正在进行的扫描或反认证会中断" disabled>热重启</button>
     </div>
-  </div>
-  <div class="meta" aria-label="设备概览">
-    <div><span class="ml">热点 SSID</span><b class="mv" id="apSsid">NezhaCyber</b></div>
-    <div><span class="ml">管理 IP</span><b class="mv mono" id="apIp">192.168.4.1</b></div>
-    <div><span class="ml">当前信道</span><b class="mv mono" id="apChannel">—</b></div>
-    <div><span class="ml">发送能力</span><div class="caps"><span class="cap" id="capRaw"><i aria-hidden="true"></i>原始 Deauth <b id="capRawText">检测中</b></span><span class="cap" id="capTx"><i aria-hidden="true"></i>主动 TX <b id="capTxText">检测中</b></span></div></div>
   </div>
 </header>
+<div class="wrap">
+  <section class="meta" aria-label="设备概览">
+    <div class="meta-c"><span class="meta-k">网络名称</span><b class="meta-v" id="apSsid">NezhaCyber</b></div>
+    <div class="meta-c"><span class="meta-k">管理地址</span><b class="meta-v mono" id="apIp">192.168.4.1</b></div>
+    <div class="meta-c"><span class="meta-k">当前信道</span><b class="meta-v mono" id="apChannel">—</b></div>
+    <div class="meta-c"><span class="meta-k">发送能力</span><div class="caps"><span class="cap" id="capRaw"><i aria-hidden="true"></i>原始反认证 <b id="capRawText">检测中</b></span><span class="cap" id="capTx"><i aria-hidden="true"></i>主动发送 <b id="capTxText">检测中</b></span></div></div>
+  </section>
+</div>
 <main class="wrap">
   <div id="offline" class="offline" role="alert" hidden><strong>连接中断，正在等待恢复…</strong><span>已保留当前数据，恢复后会自动同步。</span></div>
-  <p class="notice" role="note"><strong>实验须知</strong>本设备提供开放热点 <code>NezhaCyber</code>；连接后访问 <code>http://192.168.4.1</code>。仅可在已取得书面授权、与外界隔离的实验环境中，对自有网络与设备使用。</p>
+  <p class="notice" role="note"><strong>实验须知</strong><span>本设备提供开放热点 <code>NezhaCyber</code>，连接后访问 <code>http://192.168.4.1</code>。仅可在已取得书面授权、与外界隔离的实验环境中，对自有网络与设备使用。</span></p>
   <div id="msg" class="msg" role="status" aria-live="polite" hidden></div>
-  <div class="grid">
-    <section class="panel" aria-labelledby="scanTitle">
-      <div class="ph">
-        <div><small>01 · 目标发现</small><h2 id="scanTitle">附近 Wi-Fi</h2></div>
-        <div class="tools"><span id="apCount" class="count">— 个网络</span><button id="scanBtn" class="btn primary" type="button" disabled>扫描附近 Wi-Fi</button></div>
+  <div class="work">
+    <section class="panel scan" aria-labelledby="scanTitle">
+      <div class="phead">
+        <div class="ptitle">
+          <span class="pkicker"><span class="pnum">01</span>目标发现</span>
+          <h2 id="scanTitle">附近网络</h2>
+        </div>
+        <div class="ptools">
+          <span id="apCount" class="count">— 个网络</span>
+          <button id="scanBtn" class="btn btn-scan" type="button" disabled>扫描附近网络</button>
+        </div>
       </div>
-      <div id="scanState" class="scan-state" role="status" hidden><span class="spinner" aria-hidden="true"></span>正在扫描附近的 Wi-Fi… 热点可能短暂中断，请稍候。</div>
-      <div id="apList" class="ap-list" role="group" aria-label="附近的 Wi-Fi 网络"></div>
-      <div id="empty" class="empty"><b id="emptyTitle">尚未扫描</b><p id="emptyText">点击“扫描附近 Wi-Fi”发现周围的网络。</p></div>
+      <div id="scanState" class="scan-state" role="status" hidden><span class="spinner" aria-hidden="true"></span><span>正在扫描附近的无线网络… 热点可能短暂中断，请稍候。</span></div>
+      <div class="ap-table" id="apTable" hidden>
+        <div class="ap-head" id="apHead" aria-hidden="true">
+          <span>网络名称</span><span>接入点地址</span><span>信道</span><span>信号强度</span><span>安全</span><span></span>
+        </div>
+        <div id="apList" class="ap-list" role="group" aria-label="附近的无线网络"></div>
+      </div>
+      <div id="empty" class="empty"><b id="emptyTitle">尚未扫描</b><p id="emptyText">点击“扫描附近网络”发现周围的无线网络。</p></div>
       <p id="scanFoot" class="scan-foot">等待设备状态…</p>
     </section>
-    <section class="panel" aria-labelledby="ctrlTitle">
-      <div class="ph">
-        <div><small>02 · 攻击设置</small><h2 id="ctrlTitle">Deauth 控制</h2></div>
+    <section class="panel control" aria-labelledby="ctrlTitle">
+      <div class="phead">
+        <div class="ptitle">
+          <span class="pkicker"><span class="pnum">02</span>反认证</span>
+          <h2 id="ctrlTitle">反认证控制</h2>
+        </div>
         <span id="badge" class="badge" data-state="idle">待机</span>
       </div>
       <div id="target" class="target" data-empty="true">
-        <div id="targetEmpty" class="t-empty"><b>尚未选择目标</b><span>点击列表中的网络即可选择目标。</span></div>
+        <div id="targetEmpty" class="t-empty">
+          <span class="t-label">当前目标</span>
+          <b>尚未选择目标</b>
+          <span>在“附近网络”列表中点击一个网络。</span>
+        </div>
         <div id="targetFilled" hidden>
           <div class="t-row"><span id="targetLabel" class="t-label">已选目标</span><span id="targetSec" class="sec" hidden></span></div>
           <b id="targetSsid" class="t-ssid"></b>
-          <div class="t-meta"><span id="targetBssid" class="mono"></span><span>信道 <b id="targetChannel">—</b></span><span>RSSI <b id="targetRssi">—</b></span></div>
+          <dl class="t-meta">
+            <div><dt>接入点地址</dt><dd id="targetBssid" class="mono"></dd></div>
+            <div><dt>信道</dt><dd><b id="targetChannel">—</b></dd></div>
+            <div><dt>信号强度</dt><dd><b id="targetRssi">—</b></dd></div>
+          </dl>
         </div>
       </div>
-      <label class="lbl" for="station">目标终端 MAC <em>可选</em></label>
+      <label class="lbl" for="station">终端地址 <span class="opt">可选</span></label>
       <input id="station" name="station" type="text" placeholder="留空 = 广播全部终端（ff:ff:ff:ff:ff:ff）" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="17" aria-describedby="stationHelp">
-      <p id="macErr" class="err" role="alert" hidden>MAC 格式应为 xx:xx:xx:xx:xx:xx。</p>
-      <p id="stationHelp" class="help">填写单个终端 MAC 时仅针对该终端；留空或广播地址则针对该 AP 下全部终端。</p>
+      <p id="macErr" class="err" role="alert" hidden>终端地址格式应为 xx:xx:xx:xx:xx:xx。</p>
+      <p id="stationHelp" class="help">填写单个终端地址时仅针对该终端；留空或广播地址则针对该网络下全部终端。</p>
       <fieldset>
         <legend>持续时间</legend>
         <div class="seg">
@@ -240,12 +379,12 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
         </div>
       </fieldset>
       <div class="actions">
-        <button id="startBtn" class="btn primary" type="button" disabled aria-describedby="hint">开始 Deauth</button>
-        <button id="stopBtn" class="btn stop" type="button" disabled>停止</button>
+        <button id="startBtn" class="btn btn-primary" type="button" disabled aria-describedby="hint">开始反认证</button>
+        <button id="stopBtn" class="btn btn-stop" type="button" disabled>停止</button>
       </div>
-      <p id="hint" class="hint" data-tone="wait">正在读取设备状态…</p>
-      <div id="live" class="live" hidden>
-        <div class="live-head"><span class="live-badge">进行中</span>Deauth 进行中</div>
+      <p id="hint" class="hint" data-tone="wait" role="status" aria-live="polite">正在读取设备状态…</p>
+      <div id="live" class="live" role="group" aria-label="反认证运行状态" hidden>
+        <div class="live-head"><span class="live-badge">进行中</span><span>反认证状态</span></div>
         <div class="live-main">
           <div class="cd"><small>剩余</small><b id="countdown">0</b><span>秒</span></div>
           <div class="stats"><div><small>已发送</small><b id="sent">0</b></div><div><small>失败</small><b id="failed">0</b></div></div>
@@ -253,16 +392,45 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
         <p id="liveMeta" class="live-meta"></p>
       </div>
     </section>
+    <section class="panel logpanel" aria-labelledby="logTitle">
+      <div class="phead log-head">
+        <div class="ptitle">
+          <span class="pkicker"><span class="pnum">03</span>设备日志</span>
+          <h2 id="logTitle">实时日志</h2>
+        </div>
+        <div class="log-ctrls">
+          <span id="logConn" class="log-status" data-state="connecting" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="logConnText">连接中</span><span id="logRetry" class="log-retry"></span></span>
+          <span id="logCount" class="count" title="当前日志视图保留的行数">0 行</span>
+          <button id="logPause" class="btn btn-sm" type="button" aria-pressed="false" title="自动滚动：开启；点击暂停">暂停滚动</button>
+          <button id="logClear" class="btn btn-sm" type="button" title="仅清空本页日志视图，不影响设备运行与原始日志" disabled>清空日志</button>
+        </div>
+      </div>
+      <div id="logView" class="log-view" role="log" aria-live="polite" aria-relevant="additions" aria-label="设备实时日志，最多保留 2000 行" tabindex="0">
+        <p id="logEmpty" class="log-empty">正在连接日志流…</p>
+        <div id="logLines" class="log-lines"></div>
+      </div>
+      <div class="log-foot">
+        <span id="logFollow" class="log-follow" data-follow="true">自动滚动</span>
+        <span class="log-legend" aria-label="日志级别颜色：E 错误，W 警告，I 信息"><span class="lv lv-e">E 错误</span><span class="lv lv-w">W 警告</span><span class="lv lv-i">I 信息</span></span>
+        <span class="log-cap">原始串口输出 · 最多保留 2000 行 · 断开后自动重连</span>
+      </div>
+    </section>
   </div>
 </main>
-<footer class="wrap site">
-  <p>NezhaCyber · Wi-Fi 实验室控制台</p>
-  <p>仅限书面授权的隔离实验环境</p>
+<footer class="wrap">
+  <div class="site">
+    <p>NezhaCyber · 无线安全操作台</p>
+    <p>仅限书面授权的隔离实验环境</p>
+  </div>
 </footer>
 <template id="apTpl">
   <button type="button" class="ap" aria-pressed="false">
-    <span class="ap-top"><span class="ap-name"></span><span class="sec"></span></span>
-    <span class="ap-meta"><span class="ap-bssid mono"></span><span class="ap-ch"></span><span class="ap-rssi"></span></span>
+    <span class="ap-name"></span>
+    <span class="ap-bssid mono"></span>
+    <span class="ap-ch mono"><span class="ap-ch-k">信道</span><span class="ap-ch-val"></span></span>
+    <span class="ap-rssi mono"><span class="ap-rssi-k">信号强度</span><span class="sig" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ap-rssi-val"></span></span>
+    <span class="sec"></span>
+    <span class="ap-pick" aria-hidden="true">选择</span>
   </button>
 </template>
 <script>
@@ -275,20 +443,26 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
   const RESTART_WINDOW = 2000;
   const BCAST = 'ff:ff:ff:ff:ff:ff';
   const MAC = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i;
+  const LOG_MAX = 2000;
+  const LOG_RETRY_BASE = 1000;
+  const LOG_RETRY_CAP = 15000;
   const $ = (id) => document.getElementById(id);
   const el = {
     mode: $('mode'), modeText: $('modeText'), link: $('link'), linkText: $('linkText'), restartBtn: $('restartBtn'),
     apSsid: $('apSsid'), apIp: $('apIp'), apChannel: $('apChannel'),
     capRaw: $('capRaw'), capRawText: $('capRawText'), capTx: $('capTx'), capTxText: $('capTxText'),
     offline: $('offline'), msg: $('msg'),
-    scanBtn: $('scanBtn'), scanState: $('scanState'), apCount: $('apCount'), apList: $('apList'),
+    scanBtn: $('scanBtn'), scanState: $('scanState'), apCount: $('apCount'), apTable: $('apTable'), apList: $('apList'),
     empty: $('empty'), emptyTitle: $('emptyTitle'), emptyText: $('emptyText'), scanFoot: $('scanFoot'),
     badge: $('badge'), target: $('target'), targetEmpty: $('targetEmpty'), targetFilled: $('targetFilled'),
     targetLabel: $('targetLabel'), targetSec: $('targetSec'), targetSsid: $('targetSsid'),
     targetBssid: $('targetBssid'), targetChannel: $('targetChannel'), targetRssi: $('targetRssi'),
     station: $('station'), macErr: $('macErr'), startBtn: $('startBtn'), stopBtn: $('stopBtn'), hint: $('hint'),
     live: $('live'), countdown: $('countdown'), sent: $('sent'), failed: $('failed'), liveMeta: $('liveMeta'),
-    tpl: $('apTpl')
+    tpl: $('apTpl'),
+    logConn: $('logConn'), logConnText: $('logConnText'), logRetry: $('logRetry'), logCount: $('logCount'),
+    logView: $('logView'), logEmpty: $('logEmpty'), logLines: $('logLines'),
+    logPause: $('logPause'), logClear: $('logClear'), logFollow: $('logFollow')
   };
 
   let st = null;
@@ -310,11 +484,40 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
   let restarting = false;
   let restartingUntil = 0;
 
+  let logSocket = null;
+  let logRetryTimer = 0;
+  let logRetryAttempt = 0;
+  let logOpenedAt = 0;
+  let logConnState = 'connecting';
+  let logLineCount = 0;
+  let logFollow = true;
+  let logPausedByButton = false;
+  let logCleared = false;
+
   const int = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
   const key = (a) => a.index + '|' + String(a.bssid || '').toLowerCase();
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const msgOf = (r, fallback) => (r && r.data && typeof r.data.message === 'string' && r.data.message.trim()) ? r.data.message.trim() : fallback;
+
+  function zh(text) {
+    let value = String(text == null ? '' : text);
+    value = value.replace(/原始\s*Deauth/gi, '原始反认证');
+    value = value.replace(/RAW_DEAUTH/gi, '原始反认证');
+    value = value.replace(/Deauth/gi, '反认证');
+    value = value.replace(/终端\s*MAC/gi, '终端地址');
+    value = value.replace(/\bBSSID\b/gi, '接入点地址');
+    value = value.replace(/\bSSID\b/gi, '网络名称');
+    value = value.replace(/\bRSSI\b/gi, '信号强度');
+    value = value.replace(/\bMAC\b/gi, '终端地址');
+    value = value.replace(/\bTX\b/gi, '主动发送');
+    value = value.replace(/\bIP\b/gi, '管理地址');
+    value = value.replace(/\bAP\b/gi, '网络');
+    value = value.replace(/Wi-?Fi/gi, '无线网络');
+    value = value.replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '$1');
+    return value;
+  }
+
+  const msgOf = (r, fallback) => zh((r && r.data && typeof r.data.message === 'string' && r.data.message.trim()) ? r.data.message.trim() : fallback);
   const say = (tone, text) => { msg = [tone, text]; };
 
   function isScanning() {
@@ -379,7 +582,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     if (restarting && Date.now() < restartingUntil) { render(); return false; }
     const s = r.data;
     const prev = st;
-    if (!online) { online = true; restarting = false; say('info', '连接已恢复，正在同步状态。'); }
+    if (!online) { online = true; restarting = false; say('info', '连接已恢复，正在同步状态。'); nudgeLogs(); }
     st = s;
     if (s.scanning) {
       scanned = true;
@@ -397,7 +600,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     if (prev && prev.attack_active && !s.attack_active) {
       const sent = Math.max(int(prev.attack_frames_sent), int(s.attack_frames_sent));
       const failed = Math.max(int(prev.attack_frames_failed), int(s.attack_frames_failed));
-      say('ok', 'Deauth 已结束：已发送 ' + sent + ' 帧，失败 ' + failed + ' 帧。');
+      say('ok', '反认证已结束：已发送 ' + sent + ' 帧，失败 ' + failed + ' 帧。');
     }
     if (apsDirty && !s.scanning) await loadAps();
     render();
@@ -434,29 +637,45 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     apsLoaded = true;
     buildAps();
     if (afterScan) {
-      if (lost) say('warn', list.length ? '扫描完成，发现 ' + list.length + ' 个网络；原目标已不在结果中，请重新选择。' : '扫描完成，未发现附近的 Wi-Fi；原目标已清除。');
+      if (lost) say('warn', list.length ? '扫描完成，发现 ' + list.length + ' 个网络；原目标已不在结果中，请重新选择。' : '扫描完成，未发现附近的无线网络；原目标已清除。');
       else if (scanUnclear) say('info', '连接已恢复，已同步当前网络列表。');
       else if (list.length) say('ok', '扫描完成，发现 ' + list.length + ' 个网络。');
-      else say('info', '扫描完成，未发现附近的 Wi-Fi。');
+      else say('info', '扫描完成，未发现附近的无线网络。');
       afterScan = false;
       scanUnclear = false;
     }
   }
 
+  function signalBars(rssi) {
+    if (rssi === null || rssi === undefined) return 0;
+    if (rssi >= -50) return 4;
+    if (rssi >= -62) return 3;
+    if (rssi >= -74) return 2;
+    if (rssi >= -86) return 1;
+    return 0;
+  }
+
   function buildAps() {
     el.apList.textContent = '';
+    el.apTable.hidden = aps.length === 0;
     const fragment = document.createDocumentFragment();
     aps.forEach(function (a) {
       const node = el.tpl.content.firstElementChild.cloneNode(true);
-      node.querySelector('.ap-name').textContent = a.ssid || '（隐藏网络）';
+      const name = a.ssid || '（隐藏网络）';
+      const rssiText = a.rssi === null ? '—' : a.rssi + ' dBm';
+      node.querySelector('.ap-name').textContent = name;
       node.querySelector('.ap-bssid').textContent = a.bssid || '—';
-      node.querySelector('.ap-ch').textContent = '信道 ' + (a.channel || '—');
-      node.querySelector('.ap-rssi').textContent = 'RSSI ' + (a.rssi === null ? '—' : a.rssi + ' dBm');
+      node.querySelector('.ap-ch-val').textContent = a.channel ? String(a.channel) : '—';
+      node.querySelector('.ap-rssi-val').textContent = rssiText;
+      const bars = node.querySelectorAll('.sig i');
+      const level = signalBars(a.rssi);
+      for (let i = 0; i < bars.length; i += 1) bars[i].dataset.on = i < level ? '1' : '0';
       const sec = node.querySelector('.sec');
       sec.textContent = a.secure ? '加密' : '开放';
       sec.classList.toggle('open', !a.secure);
       node.dataset.key = key(a);
       node.title = '选择此网络作为目标';
+      node.setAttribute('aria-label', '网络名称 ' + name + '，接入点地址 ' + (a.bssid || '—') + '，信道 ' + (a.channel ? a.channel : '—') + '，信号强度 ' + rssiText + '，' + (a.secure ? '已加密' : '开放网络'));
       node.addEventListener('click', function () { choose(a); });
       fragment.appendChild(node);
     });
@@ -476,6 +695,8 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
       const on = !!sel && node.dataset.key === k;
       node.setAttribute('aria-pressed', on ? 'true' : 'false');
       node.disabled = locked;
+      const pick = node.querySelector('.ap-pick');
+      if (pick) pick.textContent = on ? '已选' : '选择';
     }
   }
 
@@ -502,13 +723,13 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     if (!online) return ['bad', '连接中断，正在等待恢复…'];
     if (!st) return ['wait', '正在读取设备状态…'];
     if (isScanning()) return ['wait', '扫描进行中，请等待扫描结果。'];
-    if (isAttacking()) return ['wait', 'Deauth 正在进行中。'];
-    if (busy === 'start') return ['wait', '正在启动 Deauth…'];
-    if (busy === 'stop') return ['wait', '正在停止 Deauth…'];
+    if (isAttacking()) return ['wait', '反认证正在进行中。'];
+    if (busy === 'start') return ['wait', '正在启动反认证…'];
+    if (busy === 'stop') return ['wait', '正在停止反认证…'];
     if (busy) return ['wait', '正在处理上一条请求…'];
-    if (st.raw_deauth === false || st.active_tx === false) return ['bad', '设备未启用原始 Deauth 或主动 TX，无法开始。'];
+    if (st.raw_deauth === false || st.active_tx === false) return ['bad', '设备未启用原始反认证或主动发送，无法开始。'];
     if (!sel) return ['wait', '请先选择一个目标网络。'];
-    if (!mac.valid) return ['bad', '请先修正目标终端 MAC 地址。'];
+    if (!mac.valid) return ['bad', '请先修正目标终端地址。'];
     return null;
   }
 
@@ -544,7 +765,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     if (!online) { ms = 'offline'; mt = restarting ? '热重启中…' : '重连中…'; }
     else if (!st) { ms = 'boot'; mt = '正在连接…'; }
     else if (isScanning()) { ms = 'scan'; mt = '扫描中'; }
-    else if (isAttacking()) { ms = 'attack'; mt = '攻击中'; }
+    else if (isAttacking()) { ms = 'attack'; mt = '反认证中'; }
     else if (busy === 'start') { ms = 'attack'; mt = '启动中…'; }
     else if (busy === 'stop') { ms = 'attack'; mt = '停止中…'; }
     else if (busy === 'restart') { ms = 'boot'; mt = '重启中…'; }
@@ -562,15 +783,16 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     el.offline.hidden = online;
     el.restartBtn.disabled = !online || !st || busy !== '';
     el.restartBtn.textContent = (busy === 'restart' || restarting) ? '重启中…' : '热重启';
-    document.title = restarting ? '热重启中… · NezhaCyber' : 'NezhaCyber · Wi-Fi 实验室控制台';
+    document.title = restarting ? '热重启中… · NezhaCyber' : 'NezhaCyber · 无线安全操作台';
   }
 
   function renderScan() {
     const scanning = isScanning();
     el.scanBtn.disabled = !online || !st || scanning || isAttacking() || busy !== '';
-    el.scanBtn.textContent = scanning ? '扫描中…' : '扫描附近 Wi-Fi';
+    el.scanBtn.textContent = scanning ? '扫描中…' : '扫描附近网络';
     el.scanState.hidden = !scanning;
     el.apCount.textContent = (apsLoaded ? aps.length : '—') + ' 个网络';
+    el.apTable.hidden = aps.length === 0;
 
     const showEmpty = aps.length === 0 && !scanning;
     el.empty.hidden = !showEmpty;
@@ -581,11 +803,11 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
         title = '等待连接恢复';
         text = '恢复后将自动同步网络列表。';
       } else if (apsLoaded && (scanned || (st && int(st.scan_count) > 0))) {
-        title = '未发现附近 Wi-Fi';
+        title = '未发现附近无线网络';
         text = '可尝试靠近目标后重新扫描。';
       } else if (apsLoaded) {
         title = '尚未扫描';
-        text = '点击“扫描附近 Wi-Fi”发现周围的网络。';
+        text = '点击“扫描附近网络”发现周围的无线网络。';
       }
       el.emptyTitle.textContent = title;
       el.emptyText.textContent = text;
@@ -598,7 +820,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
       const parts = ['已发现 ' + int(st.scan_count) + ' 个网络'];
       if (aps.length) parts.push('点击网络即可选择目标');
       else if (apsLoaded) parts.push('可重新扫描刷新列表');
-      const note = typeof st.message === 'string' ? st.message.trim() : '';
+      const note = typeof st.message === 'string' ? zh(st.message.trim()) : '';
       if (note && (note.indexOf('扫描失败') === 0 || note.indexOf('驱动拒绝') === 0 || note.indexOf('无法切换') === 0)) parts.push(note);
       foot = parts.join(' · ');
     }
@@ -611,7 +833,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     el.targetEmpty.hidden = !!t;
     el.targetFilled.hidden = !t;
     if (!t) return;
-    el.targetLabel.textContent = t.active ? '攻击目标' : '已选目标';
+    el.targetLabel.textContent = t.active ? '反认证目标' : '已选目标';
     el.targetSsid.textContent = t.ssid || '（隐藏网络）';
     el.targetBssid.textContent = t.bssid || '—';
     el.targetChannel.textContent = t.channel ? String(t.channel) : '—';
@@ -633,7 +855,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     else el.station.setAttribute('aria-invalid', 'true');
 
     el.startBtn.disabled = !!block;
-    el.startBtn.textContent = busy === 'start' ? '正在启动…' : '开始 Deauth';
+    el.startBtn.textContent = busy === 'start' ? '正在启动…' : '开始反认证';
     if (block) {
       el.hint.dataset.tone = block[0];
       el.hint.textContent = block[1];
@@ -641,8 +863,8 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
       const seconds = readSeconds();
       el.hint.dataset.tone = 'ok';
       el.hint.textContent = mac.broadcast
-        ? '准备就绪：向该 AP 的全部终端广播 ' + seconds + ' 秒 Deauth。'
-        : '准备就绪：仅向终端 ' + mac.value + ' 发送 ' + seconds + ' 秒 Deauth。';
+        ? '准备就绪：向该网络的全部终端广播 ' + seconds + ' 秒反认证。'
+        : '准备就绪：仅向终端 ' + mac.value + ' 发送 ' + seconds + ' 秒反认证。';
     }
 
     el.stopBtn.disabled = !(st && st.attack_active) || busy !== '';
@@ -691,7 +913,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     scanSeen = false;
     scanSince = Date.now();
     scanUnclear = false;
-    say('info', '正在请求扫描附近的 Wi-Fi…');
+    say('info', '正在请求扫描附近的无线网络…');
     render();
     let r = null;
     try { r = await call('/api/scan', ACT); } catch (error) { r = null; }
@@ -713,7 +935,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
       return;
     }
     scanSince = Date.now();
-    say('info', msgOf(r, '扫描已启动，正在搜索附近 Wi-Fi…'));
+    say('info', msgOf(r, '扫描已启动，正在搜索附近无线网络…'));
     render();
     await tick();
     ensureWatch();
@@ -792,11 +1014,12 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     apsDirty = true;
     apsLoaded = false;
     pollUntil = 0;
+    buildAps();
   }
 
   async function restartDevice() {
     if (busy || !online || !st) return;
-    if (!window.confirm('热重启会立即复位 ESP32-S3，正在进行的扫描或 Deauth 将中断。继续？')) return;
+    if (!window.confirm('热重启会立即复位 ESP32-S3，正在进行的扫描或反认证将中断。继续？')) return;
     busy = 'restart';
     say('warn', '正在发送热重启请求…');
     render();
@@ -830,6 +1053,192 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
     render();
   }
 
+  function logSocketUrl() {
+    const scheme = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    return scheme + location.host + '/ws/logs';
+  }
+
+  function logSeverity(line) {
+    const plain = line.replace(/^\u001b\[[0-9;]*m/, '');
+    const match = /^\s*([EWIDV])(?=\s|\()/.exec(plain);
+    return match ? match[1] : '';
+  }
+
+  function logIsAtBottom() {
+    return el.logView.scrollHeight - el.logView.scrollTop - el.logView.clientHeight <= 8;
+  }
+
+  function updateLogEmpty() {
+    if (logLineCount > 0) {
+      el.logEmpty.hidden = true;
+      return;
+    }
+    el.logEmpty.hidden = false;
+    let text = '正在连接日志流…';
+    if (logConnState === 'open') text = logCleared ? '日志视图已清空，等待新日志…' : '已连接，等待设备日志…';
+    else if (logConnState === 'closed') text = '日志流未连接，正在自动重连…';
+    el.logEmpty.textContent = text;
+  }
+
+  function updateLogChrome() {
+    el.logCount.textContent = logLineCount + ' 行';
+    el.logClear.disabled = logLineCount === 0;
+    updateLogEmpty();
+  }
+
+  function setLogFollow(on) {
+    logFollow = !!on;
+    el.logPause.setAttribute('aria-pressed', logFollow ? 'false' : 'true');
+    el.logPause.textContent = logFollow ? '暂停滚动' : '恢复滚动';
+    el.logPause.title = logFollow ? '自动滚动：开启；点击暂停' : '自动滚动：已暂停；点击恢复';
+    el.logFollow.dataset.follow = logFollow ? 'true' : 'false';
+    el.logFollow.textContent = logFollow ? '自动滚动' : '滚动已暂停';
+    if (logFollow) el.logView.scrollTop = el.logView.scrollHeight;
+  }
+
+  function pauseLogFollow(byButton) {
+    logPausedByButton = !!byButton;
+    setLogFollow(false);
+  }
+
+  function resumeLogFollow() {
+    logPausedByButton = false;
+    setLogFollow(true);
+  }
+
+  function setLogConn(next) {
+    logConnState = next;
+    el.logConn.dataset.state = next;
+    el.logConnText.textContent = next === 'open' ? '已连接' : next === 'closed' ? '已断开' : '连接中';
+    if (next !== 'closed') el.logRetry.textContent = '';
+    updateLogEmpty();
+  }
+
+  function scheduleLogReconnect() {
+    if (logRetryTimer) return;
+    const exp = Math.min(logRetryAttempt, 4);
+    const delayMs = Math.min(LOG_RETRY_CAP, LOG_RETRY_BASE * Math.pow(2, exp));
+    logRetryAttempt += 1;
+    const wait = delayMs + Math.floor(Math.random() * 250);
+    el.logRetry.textContent = ' · 约 ' + Math.max(1, Math.round(wait / 1000)) + ' 秒后重连';
+    logRetryTimer = setTimeout(function () {
+      logRetryTimer = 0;
+      connectLogs();
+    }, wait);
+  }
+
+  function connectLogs() {
+    if (logRetryTimer) {
+      clearTimeout(logRetryTimer);
+      logRetryTimer = 0;
+    }
+    if (logSocket && (logSocket.readyState === WebSocket.CONNECTING || logSocket.readyState === WebSocket.OPEN)) return;
+    if (typeof WebSocket !== 'function') {
+      setLogConn('closed');
+      el.logEmpty.textContent = '日志流未连接：当前浏览器不支持实时日志。';
+      return;
+    }
+    setLogConn('connecting');
+    let socket;
+    try {
+      socket = new WebSocket(logSocketUrl());
+    } catch (error) {
+      logSocket = null;
+      setLogConn('closed');
+      scheduleLogReconnect();
+      return;
+    }
+    logSocket = socket;
+    logOpenedAt = 0;
+    socket.onopen = function () {
+      if (logSocket !== socket) return;
+      logOpenedAt = Date.now();
+      setLogConn('open');
+    };
+    socket.onmessage = function (event) {
+      if (logSocket !== socket) return;
+      if (typeof event.data === 'string') appendLogFrame(event.data);
+    };
+    socket.onerror = function () {};
+    socket.onclose = function () {
+      if (logSocket !== socket) return;
+      logSocket = null;
+      if (logOpenedAt && Date.now() - logOpenedAt >= 3000) logRetryAttempt = 0;
+      logOpenedAt = 0;
+      setLogConn('closed');
+      scheduleLogReconnect();
+    };
+  }
+
+  function nudgeLogs() {
+    if (logSocket) return;
+    if (!logRetryTimer) return;
+    clearTimeout(logRetryTimer);
+    logRetryTimer = 0;
+    logRetryAttempt = 0;
+    connectLogs();
+  }
+
+  function appendLogFrame(text) {
+    const parts = String(text).split('\n');
+    while (parts.length && parts[parts.length - 1] === '') parts.pop();
+    if (!parts.length) return;
+    const stick = logFollow && logIsAtBottom();
+    const fragment = document.createDocumentFragment();
+    let added = 0;
+    for (let i = 0; i < parts.length; i += 1) {
+      let line = parts[i];
+      if (line.endsWith('\r')) line = line.slice(0, -1);
+      if (!line) continue;
+      const node = document.createElement('div');
+      node.className = 'log-line';
+      const sev = logSeverity(line);
+      if (sev) node.dataset.sev = sev;
+      node.textContent = line;
+      fragment.appendChild(node);
+      added += 1;
+    }
+    if (!added) return;
+    logCleared = false;
+    el.logLines.appendChild(fragment);
+    logLineCount += added;
+    while (logLineCount > LOG_MAX) {
+      const first = el.logLines.firstElementChild;
+      if (!first) break;
+      el.logLines.removeChild(first);
+      logLineCount -= 1;
+    }
+    updateLogChrome();
+    if (stick) el.logView.scrollTop = el.logView.scrollHeight;
+  }
+
+  function initLogs() {
+    setLogFollow(true);
+    updateLogChrome();
+    el.logView.addEventListener('scroll', function () {
+      if (logIsAtBottom()) {
+        if (!logFollow && !logPausedByButton) resumeLogFollow();
+      } else if (logFollow) {
+        pauseLogFollow(false);
+      }
+    }, { passive: true });
+    el.logPause.addEventListener('click', function () {
+      if (logFollow) pauseLogFollow(true);
+      else resumeLogFollow();
+    });
+    el.logClear.addEventListener('click', function () {
+      el.logLines.textContent = '';
+      logLineCount = 0;
+      logCleared = true;
+      logPausedByButton = false;
+      setLogFollow(true);
+      el.logView.scrollTop = 0;
+      updateLogChrome();
+    });
+    window.addEventListener('online', function () { nudgeLogs(); });
+    connectLogs();
+  }
+
   function run(promise) {
     Promise.resolve(promise).catch(function () {
       offline();
@@ -852,6 +1261,7 @@ legend{padding:0;margin-bottom:5px;color:#c3dce5;font-size:.72rem;font-weight:60
         run(start());
       }
     });
+    initLogs();
     render();
     tick().then(ensureWatch, function () {
       offline();
