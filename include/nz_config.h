@@ -59,7 +59,8 @@
 #define NZ_WIFI_COUNTRY_CODE "01"
 #endif
 
-#if (NZ_LAB_CHANNEL_MIN < 1) || (NZ_LAB_CHANNEL_MAX > 14) || (NZ_LAB_CHANNEL_MIN > NZ_LAB_CHANNEL_MAX)
+#if (NZ_LAB_CHANNEL_MIN < 1) || (NZ_LAB_CHANNEL_MAX > 14) ||                                       \
+    (NZ_LAB_CHANNEL_MIN > NZ_LAB_CHANNEL_MAX)
 #error "NZ_LAB_CHANNEL_MIN/MAX 超出 2.4 GHz 信道范围"
 #endif
 

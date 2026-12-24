@@ -5,6 +5,7 @@ PORT          ?=
 BAUD          ?= 115200
 FLASH_BAUD    ?= 460800
 CMAKE         ?= cmake
+CLANG_FORMAT  ?= clang-format
 PRESET        ?= debug
 PREFIX        ?= /usr/local
 IDF_BUILD_DIR ?= build/$(TARGET)
@@ -32,7 +33,7 @@ IDF_ENV := IDF_PATH="$(IDF_PATH)" \
 
 PORT_FLAG := $(if $(PORT),--port $(PORT),)
 
-.PHONY: all configure build flash upload monitor flash-monitor compiledb hooks host test install clean distclean help
+.PHONY: all configure build flash upload monitor flash-monitor compiledb hooks host test install format clean distclean help
 
 all: build
 
@@ -87,6 +88,11 @@ host:
 	$(CMAKE) --preset $(PRESET)
 	$(CMAKE) --build --preset $(PRESET)
 
+format:
+	@echo "==> 正在使用 clang-format 格式化全部 C/H 源码..."
+	$(CLANG_FORMAT) --style=file -i $$(find include src platform tests -type f \( -name '*.c' -o -name '*.h' \))
+	@echo "==> 格式化完成"
+
 test: host
 	@echo "==> 正在运行宿主机纯 C 测试程序..."
 	./build/$(PRESET)/bin/nezha_cyber_wifisec
@@ -117,6 +123,7 @@ help:
 	@echo "  make hooks          安装并激活本地 .githooks 提交质量门禁"
 	@echo "  make host           使用 CMake 编译宿主机纯 C11 测试程序"
 	@echo "  make test           编译并运行宿主机纯 C 测试程序"
+	@echo "  make format         按 .clang-format 统一全部 C/H 源码排版"
 	@echo "  make build LAB_ENABLE=1  构建被动巡检实验室固件（不发送）"
 	@echo "  make build LAB_ENABLE=1 ACTIVE_TX=1 RAW_DEAUTH=1 构建显式声明后端的主动测试固件"
 	@echo "  make install        构建 release 版并安装至 PREFIX（默认 $(PREFIX)）"
