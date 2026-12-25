@@ -13,11 +13,28 @@ const githubPagesMirrorBase = "https://www.ctkqiang.xin/NezhaCyberWifiSec/firmwa
 const semanticVersionPattern = /^v\d+\.\d+\.\d+$/;
 const flashParameters = {
   address: 0x0,
-  flashMode: "dio",
-  flashFreq: "80m",
-  flashSize: "8MB",
+  flashMode: "keep",
+  flashFreq: "keep",
+  flashSize: "keep",
   baudrate: 460800,
 };
+
+const imageChipNames = new Map([
+  [0, "ESP32"],
+  [2, "ESP32-S2"],
+  [5, "ESP32-C3"],
+  [9, "ESP32-S3"],
+  [12, "ESP32-C2"],
+  [13, "ESP32-C6"],
+  [16, "ESP32-H2"],
+  [18, "ESP32-P4"],
+  [20, "ESP32-C61"],
+  [23, "ESP32-C5"],
+  [25, "ESP32-H21"],
+  [28, "ESP32-H4"],
+  [31, "ESP32-E22"],
+  [32, "ESP32-S31"],
+]);
 
 const state = {
   source: "github",
@@ -29,9 +46,11 @@ const state = {
   loader: null,
   port: null,
   connected: false,
+  chipFamily: null,
   busy: false,
   terminalPartial: "",
   flashProgressLog: -1,
+  compatibilityKey: "",
 };
 
 const elements = {
@@ -49,12 +68,15 @@ const elements = {
   downloadProgressPercent: document.getElementById("downloadProgressPercent"),
   downloadProgressBar: document.getElementById("downloadProgressBar"),
   firmwareHash: document.getElementById("firmwareHash"),
+  firmwareTarget: document.getElementById("firmwareTarget"),
   localFirmware: document.getElementById("localFirmware"),
   serialDot: document.getElementById("serialDot"),
   serialTitle: document.getElementById("serialTitle"),
   serialDetail: document.getElementById("serialDetail"),
   connectButton: document.getElementById("connectButton"),
   eraseAll: document.getElementById("eraseAll"),
+  allowMismatch: document.getElementById("allowMismatch"),
+  compatibilityNote: document.getElementById("compatibilityNote"),
   flashButton: document.getElementById("flashButton"),
   flashProgress: document.getElementById("flashProgress"),
   flashProgressText: document.getElementById("flashProgressText"),
@@ -214,12 +236,98 @@ async function sha256Hex(data) {
     .join("");
 }
 
-function looksLikeFullFlash(data) {
+function hasEspPartitionTable(data) {
   return data instanceof Uint8Array &&
     data.length > 0x8032 &&
-    data[0] === 0xe9 &&
     data[0x8000] === 0xaa &&
     data[0x8001] === 0x50;
+}
+
+function analyzeEspImage(data) {
+  if (!(data instanceof Uint8Array) || data.length < 24) {
+    return { valid: false, error: "文件太小，不是 ESP 固件镜像" };
+  }
+  const partitionTable = hasEspPartitionTable(data);
+  let magicOffset = data[0] === 0xe9 ? 0 : -1;
+  if (magicOffset < 0 && partitionTable) {
+    for (const offset of [0x1000, 0x2000, 0x8000]) {
+      if (data.length > offset + 24 && data[offset] === 0xe9) {
+        magicOffset = offset;
+        break;
+      }
+    }
+  }
+  if (magicOffset < 0 && !partitionTable) {
+    return { valid: false, error: "不是 ESP 固件镜像（缺少 0xE9 镜像头或 ESP 分区表）" };
+  }
+  const chipId = magicOffset >= 0
+    ? (data[magicOffset + 12] | (data[magicOffset + 13] << 8))
+    : 0;
+  const target = partitionTable && magicOffset >= 0 ? (imageChipNames.get(chipId) || null) : null;
+  if (magicOffset === 0 && !partitionTable && imageChipNames.has(chipId)) {
+    return { valid: false, error: "检测到单独的应用镜像；请选择 full-flash.bin 完整刷写镜像" };
+  }
+  return { valid: true, target, hasPartitionTable: partitionTable };
+}
+
+function chipFamilyFromDescription(description) {
+  const text = String(description || "").toUpperCase();
+  if (/ESP8266|ESP8285/.test(text)) {
+    return "ESP8266";
+  }
+  const names = Array.from(new Set(imageChipNames.values()))
+    .sort((left, right) => right.length - left.length);
+  for (const name of names) {
+    if (text.includes(name.toUpperCase())) {
+      return name;
+    }
+  }
+  return null;
+}
+
+function firmwareMismatch() {
+  return Boolean(
+    state.firmware?.target &&
+    state.chipFamily &&
+    state.firmware.target !== state.chipFamily
+  );
+}
+
+function compatibilityBlocked() {
+  return firmwareMismatch() && !elements.allowMismatch.checked;
+}
+
+function updateFirmwareTargetUi(target) {
+  elements.firmwareTarget.hidden = false;
+  elements.firmwareTarget.textContent = target
+    ? `目标芯片：${target}`
+    : "目标芯片：未识别（按通用 ESP full-flash 处理）";
+}
+
+function syncCompatibilityUi() {
+  const mismatch = firmwareMismatch();
+  elements.compatibilityNote.hidden = !mismatch;
+  if (!mismatch) {
+    state.compatibilityKey = "";
+    return;
+  }
+  const target = state.firmware.target;
+  const family = state.chipFamily;
+  const overridden = elements.allowMismatch.checked;
+  elements.compatibilityNote.classList.toggle("is-warning", overridden);
+  elements.compatibilityNote.textContent = overridden
+    ? `已允许写入不匹配镜像：${target} 固件 → ${family} 芯片。设备可能无法启动。`
+    : `当前固件目标为 ${target}，检测到 ${family}。请选择适配 ${family} 的本地 full-flash 镜像，或在“高级选项”中明确允许强制继续。`;
+  const key = `${target}:${family}:${overridden}`;
+  if (state.compatibilityKey !== key) {
+    state.compatibilityKey = key;
+    if (overridden) {
+      log(`已允许不匹配写入：${target} 固件 → ${family} 芯片；写入成功也不保证能够启动。`, "error");
+    } else {
+      log(`芯片不匹配：固件目标 ${target}，当前 ${family}。该固件不能用于 ${family}。`, "error");
+      log(`请选择适配 ${family} 的本地 full-flash 镜像，或在“高级选项”中明确允许强制继续。`, "muted");
+    }
+  }
 }
 
 async function readResponseBytes(response, onProgress) {
@@ -353,10 +461,13 @@ function setReleaseLink(url, label) {
 
 function clearFirmware(note = "尚未选择固件") {
   state.firmware = null;
+  state.compatibilityKey = "";
   elements.firmwareName.textContent = note;
   elements.firmwareSize.textContent = "—";
   elements.firmwareHash.hidden = true;
   elements.firmwareHash.textContent = "";
+  elements.firmwareTarget.hidden = true;
+  elements.firmwareTarget.textContent = "";
   elements.downloadProgress.hidden = true;
   elements.downloadProgressBar.style.width = "0%";
   elements.flashProgress.hidden = true;
@@ -385,21 +496,24 @@ function updateSelectedRelease(announce) {
 
 function refreshControls() {
   const hasRelease = Boolean(state.selectedRelease);
+  const blocked = compatibilityBlocked();
   elements.downloadButton.disabled = state.busy || !hasRelease;
   elements.versionSelect.disabled = state.busy || state.releases.length === 0;
   elements.reloadReleases.disabled = state.busy;
   elements.localFirmware.disabled = state.busy;
   elements.eraseAll.disabled = state.busy;
+  elements.allowMismatch.disabled = state.busy;
   elements.sourceButtons.forEach((button) => {
     button.disabled = state.busy;
   });
   elements.connectButton.disabled = state.busy || !webSerialSupported;
-  elements.connectButton.textContent = state.connected ? "断开串口" : "连接 ESP32-S3";
-  elements.flashButton.disabled = state.busy || !state.firmware || !state.connected;
-  elements.flashButton.textContent = state.busy && state.loader && state.connected ? "写入中…" : "写入固件";
+  elements.connectButton.textContent = state.connected ? "断开串口" : "连接 ESP 芯片";
+  elements.flashButton.disabled = state.busy || !state.firmware || !state.connected || blocked;
+  elements.flashButton.textContent = blocked ? "芯片不匹配" : state.busy && state.loader && state.connected ? "写入中…" : "写入固件";
   if (state.busy) {
     elements.downloadButton.disabled = true;
   }
+  syncCompatibilityUi();
 }
 
 function updateSerialState(title, detail, mode = "idle") {
@@ -566,8 +680,9 @@ async function downloadFirmware() {
     }
     setProgress("download", true, 100, `已下载 · ${formatBytes(download.data.length)}`);
     log(`已从 ${download.label} 取得固件：${formatBytes(download.data.length)}`, "success");
-    if (!looksLikeFullFlash(download.data)) {
-      throw new Error("文件不是完整刷写镜像（需要 full-flash.bin，即 bootloader + 分区表 + 应用）");
+    const analysis = analyzeEspImage(download.data);
+    if (!analysis.valid) {
+      throw new Error(analysis.error);
     }
     const actual = await sha256Hex(download.data);
     if (expected && actual !== expected) {
@@ -586,12 +701,15 @@ async function downloadFirmware() {
       expectedSha256: expected || null,
       tag: release.tag,
       source: release.source,
+      target: analysis.target,
     };
     elements.firmwareName.textContent = filename;
     elements.firmwareSize.textContent = formatBytes(download.data.length);
     elements.firmwareHash.hidden = false;
     elements.firmwareHash.textContent = expected ? `SHA-256 ✓ ${actual}` : `SHA-256 ${actual}`;
-    log("固件已就绪。下一步：连接 ESP32-S3 USB 串口。", "success");
+    updateFirmwareTargetUi(analysis.target);
+    log(`固件目标：${analysis.target || "未识别（按通用 ESP full-flash 镜像处理）"}`, analysis.target ? "muted" : "accent");
+    log(`固件已就绪。下一步：连接 ${analysis.target || "目标 ESP"} USB 串口。`, "success");
     setTerminalStatus("固件已校验");
   } catch (error) {
     clearFirmware("固件获取失败");
@@ -613,12 +731,13 @@ async function loadLocalFirmware(file) {
   refreshControls();
   setTerminalStatus("读取本地固件");
   try {
-    if (file.size > 8 * 1024 * 1024) {
-      throw new Error("固件文件超过 8MB，无法作为 ESP32-S3 完整刷写镜像");
+    if (file.size > 32 * 1024 * 1024) {
+      throw new Error("固件文件超过 32MB，无法作为通用 ESP 完整刷写镜像");
     }
     const data = new Uint8Array(await file.arrayBuffer());
-    if (!looksLikeFullFlash(data)) {
-      throw new Error("本地文件不是 full-flash 镜像；请不要选择单独的 firmware.bin");
+    const analysis = analyzeEspImage(data);
+    if (!analysis.valid) {
+      throw new Error(analysis.error);
     }
     const actual = await sha256Hex(data);
     state.firmware = {
@@ -629,15 +748,18 @@ async function loadLocalFirmware(file) {
       expectedSha256: null,
       tag: "local",
       source: "local",
+      target: analysis.target,
     };
     elements.firmwareName.textContent = file.name;
     elements.firmwareSize.textContent = formatBytes(data.length);
     elements.firmwareHash.hidden = false;
     elements.firmwareHash.textContent = `SHA-256 ${actual}`;
     elements.downloadProgress.hidden = true;
+    updateFirmwareTargetUi(analysis.target);
     log(`已载入本地固件：${file.name} · ${formatBytes(data.length)}`, "success");
     log(`本地 SHA-256：${actual}`, "muted");
-    log("固件已就绪。下一步：连接 ESP32-S3 USB 串口。", "success");
+    log(`固件目标：${analysis.target || "未识别（按通用 ESP full-flash 镜像处理）"}`, analysis.target ? "muted" : "accent");
+    log(`固件已就绪。下一步：连接 ${analysis.target || "目标 ESP"} USB 串口。`, "success");
     setTerminalStatus("本地固件已就绪");
   } catch (error) {
     clearFirmware("本地固件不可用");
@@ -655,6 +777,8 @@ async function releaseSerial(announce) {
   state.loader = null;
   state.port = null;
   state.connected = false;
+  state.chipFamily = null;
+  state.compatibilityKey = "";
   if (transport) {
     try {
       await transport.disconnect();
@@ -662,7 +786,7 @@ async function releaseSerial(announce) {
       log(`串口释放时提示：${error instanceof Error ? error.message : String(error)}`, "muted");
     }
   }
-  updateSerialState("未连接串口", "等待选择 ESP32-S3 的 USB 串口", "idle");
+  updateSerialState("未连接串口", "等待选择 ESP 芯片的 USB 串口", "idle");
   if (announce) {
     log("串口已断开。", "muted");
   }
@@ -687,7 +811,7 @@ async function connectSerial() {
     return;
   }
   state.busy = true;
-  updateSerialState("正在选择串口…", "请在浏览器弹窗中选择 ESP32-S3 对应的串口设备", "busy");
+  updateSerialState("正在选择串口…", "请在浏览器弹窗中选择目标 ESP 芯片对应的串口设备", "busy");
   setTerminalStatus("连接串口");
   refreshControls();
   let port = null;
@@ -700,7 +824,7 @@ async function connectSerial() {
     }
     const portLabel = identifiers.join(" ") || "USB 串口";
     log(`已选择串口：${portLabel}`, "accent");
-    updateSerialState("正在同步 ESP32-S3…", `${portLabel} · 等待芯片响应`, "busy");
+    updateSerialState("正在同步 ESP 芯片…", `${portLabel} · 等待芯片响应`, "busy");
     state.port = port;
     const transport = new Transport(port, false);
     state.transport = transport;
@@ -716,16 +840,14 @@ async function connectSerial() {
       debugLogging: false,
     });
     state.loader = loader;
-    log("正在连接 ESP32-S3 ROM bootloader（可在设备上按住 BOOT 后点按 RESET）…", "muted");
+    log("正在连接 ESP ROM bootloader（可在设备上按住 BOOT 后点按 RESET）…", "muted");
     const chip = await loader.main();
     flushLoaderText();
-    if (!/ESP32-S3/i.test(chip)) {
-      throw new Error(`检测到 ${chip || "未知芯片"}；本刷写器仅支持 ESP32-S3`);
-    }
+    state.chipFamily = chipFamilyFromDescription(chip);
     state.connected = true;
     updateSerialState(`已连接 ${chip}`, `${portLabel} · 串口已锁定，可以写入固件`, "connected");
-    log(`串口连接成功：${chip}`, "success");
-    log("已就绪。请先确认固件 SHA-256，再点击“写入固件”。", "success");
+    log(`串口连接成功：${chip}${state.chipFamily ? `（${state.chipFamily}）` : ""}`, "success");
+    log("已就绪。请先确认固件目标芯片与 SHA-256，再点击“写入固件”。", "success");
     setTerminalStatus("已连接");
   } catch (error) {
     if (error && (error.name === "NotFoundError" || error.name === "AbortError")) {
@@ -743,7 +865,7 @@ async function connectSerial() {
 }
 
 async function flashFirmware() {
-  if (state.busy || !state.firmware || !state.connected || !state.loader) {
+  if (state.busy || !state.firmware || !state.connected || !state.loader || compatibilityBlocked()) {
     return;
   }
   const firmware = state.firmware;
@@ -753,8 +875,8 @@ async function flashFirmware() {
   refreshControls();
   setTerminalStatus("写入闪存");
   setProgress("flash", true, 0, "正在准备写入…");
-  log(`开始写入 ESP32-S3 闪存：${firmware.name} · ${formatBytes(firmware.size)} · 地址 0x0`, "accent");
-  log(`Flash 参数：${flashParameters.flashMode.toUpperCase()} / ${flashParameters.flashFreq} / ${flashParameters.flashSize}`, "muted");
+  log(`开始写入 ${state.chipFamily || "ESP"} 闪存：${firmware.name} · ${formatBytes(firmware.size)} · 地址 0x0`, "accent");
+  log("Flash 参数：沿用镜像头中的设置（自动适配当前芯片）", "muted");
   if (elements.eraseAll.checked) {
     log("已选择：擦除整片 Flash（恢复出厂设置）。", "accent");
   }
@@ -777,9 +899,9 @@ async function flashFirmware() {
     });
     setProgress("flash", true, 100, `写入完成 · ${formatBytes(firmware.size)}`);
     log("Flash 写入完成，芯片端 Flash MD5 校验通过。", "success");
-    log("正在重启 ESP32-S3…", "muted");
+    log("正在重启设备…", "muted");
     await loader.after("hard_reset");
-    log("设备已重启并释放串口；请等待 NezhaCyber 热点重新出现。", "success");
+    log("设备已重启并释放串口。若刷写的是本项目固件，请等待 NezhaCyber 热点重新出现。", "success");
     await releaseSerial(false);
     setTerminalStatus("安装完成");
     elements.releaseNote.textContent = `已完成 ${firmware.name} 的写入。`;
@@ -796,7 +918,7 @@ async function flashFirmware() {
 }
 
 function renderLocalFirmwareHint() {
-  log("提示：本地固件仅接受完整刷写镜像（full-flash.bin）。", "muted");
+  log("提示：本地固件接受 ESP8266 / ESP32 系列等 ESP full-flash 镜像（写入地址 0x0）。", "muted");
 }
 
 function initialize() {
@@ -838,6 +960,10 @@ function initialize() {
   elements.downloadButton.addEventListener("click", downloadFirmware);
   elements.connectButton.addEventListener("click", connectSerial);
   elements.flashButton.addEventListener("click", flashFirmware);
+  elements.allowMismatch.addEventListener("change", () => {
+    state.compatibilityKey = "";
+    refreshControls();
+  });
   elements.clearTerminal.addEventListener("click", () => {
     elements.terminal.replaceChildren();
     state.terminalPartial = "";
@@ -857,7 +983,7 @@ function initialize() {
   });
   appendTerminalLine("哪吒网络安全 · USB 串口刷写器已就绪。", "accent");
   if (webSerialSupported) {
-    appendTerminalLine("Web Serial 可用；请选择 Release 版本并下载固件。", "muted");
+    appendTerminalLine("Web Serial 可用；请选择 Release 版本或本地 full-flash 固件。", "muted");
   } else {
     appendTerminalLine("Web Serial 不可用；可下载固件或选择本地 full-flash.bin。", "muted");
   }

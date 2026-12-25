@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="哪吒网络安全 USB 串口网页刷写器：从 GitHub Release 或 GitLab Release 选择 ESP32-S3 固件版本，在浏览器终端中查看写入过程。">
+  <meta name="description" content="哪吒网络安全 USB 串口网页刷写器：支持 ESP8266 与 ESP32 系列 ESP 芯片，可从 GitHub Release 或 GitLab Release 选择固件版本并在浏览器终端中查看写入过程。">
   <title>USB 串口刷写 · 哪吒网络安全</title>
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="install.css">
-  <script type="module" src="install.js"></script>
+  <link rel="stylesheet" href="install.css?v=20261226">
+  <script type="module" src="install.js?v=20261226"></script>
 </head>
 <body class="install-page">
   <a class="skip-link" href="#installer">跳到刷写器</a>
@@ -43,12 +43,13 @@
   <main id="main">
     <section class="install-hero container">
       <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>USB-SERIAL / WEB FLASHER</span>
-      <h1><span class="h1-line">浏览器里，</span><span class="h1-line h1-accent">直接刷写 ESP32-S3。</span></h1>
-      <p class="lede">从 GitHub Release 或 GitLab Release 选择版本，通过 USB 串口把完整固件写入 ESP32-S3。下载、校验、连接与写入的每一步，都会实时显示在终端中。</p>
+      <h1><span class="h1-line">浏览器里，</span><span class="h1-line h1-accent">直接刷写 ESP 芯片。</span></h1>
+      <p class="lede">从 GitHub Release 或 GitLab Release 选择版本，通过 USB 串口把 full-flash 固件写入 ESP8266、ESP32 系列等 ESP 芯片。下载、校验、连接与写入的每一步，都会实时显示在终端中。</p>
       <div class="browser-support" id="browserSupport" role="status">
         <span class="support-dot" aria-hidden="true"></span>
         <span>正在检查 Web Serial 支持…</span>
       </div>
+      <p class="hero-note">当前项目 Release 固件目标为 ESP32-S3；ESP8266 等其他 ESP 芯片请使用适配的本地 full-flash 镜像。</p>
     </section>
 
     <section class="installer container" id="installer">
@@ -59,7 +60,7 @@
               <span class="step-index">01</span>
               <div>
                 <h2>选择发布版本</h2>
-                <p>版本来自项目的 GitHub Release 或 GitLab Release。</p>
+                <p>版本来自项目的 GitHub Release 或 GitLab Release；当前项目发布固件目标为 ESP32-S3。</p>
               </div>
             </div>
             <div class="source-toggle" role="group" aria-label="固件来源">
@@ -94,6 +95,7 @@
               </div>
               <span class="firmware-size" id="firmwareSize">—</span>
             </div>
+            <p class="firmware-target" id="firmwareTarget" hidden></p>
             <button class="button button-primary full-width" id="downloadButton" type="button" disabled>下载并校验固件</button>
             <div class="progress" id="downloadProgress" hidden>
               <div class="progress-label"><span id="downloadProgressText">准备下载…</span><span id="downloadProgressPercent">0%</span></div>
@@ -113,17 +115,18 @@
               <span class="step-index">03</span>
               <div>
                 <h2>连接并写入</h2>
-                <p>用 USB 数据线连接 ESP32-S3；浏览器会弹出串口选择窗口。</p>
+                <p>用 USB 数据线连接 ESP8266 或 ESP32 系列芯片；浏览器会弹出串口选择窗口。</p>
               </div>
             </div>
             <div class="serial-status">
               <span class="serial-dot" id="serialDot" aria-hidden="true"></span>
               <div>
                 <strong id="serialTitle">未连接串口</strong>
-                <span id="serialDetail">等待选择 ESP32-S3 的 USB 串口</span>
+                <span id="serialDetail">等待选择 ESP 芯片的 USB 串口</span>
               </div>
             </div>
-            <button class="button button-ghost full-width" id="connectButton" type="button">连接 ESP32-S3</button>
+            <p class="compatibility-note" id="compatibilityNote" hidden></p>
+            <button class="button button-ghost full-width" id="connectButton" type="button">连接 ESP 芯片</button>
             <label class="checkbox-line">
               <input id="eraseAll" type="checkbox">
               <span>擦除整片 Flash（恢复出厂设置）</span>
@@ -133,7 +136,15 @@
               <div class="progress-label"><span id="flashProgressText">正在写入…</span><span id="flashProgressPercent">0%</span></div>
               <div class="progress-track"><span id="flashProgressBar"></span></div>
             </div>
-            <p class="field-note">完整镜像写入地址 <code>0x0</code> · Flash 8MB · DIO · 80MHz。写入期间请勿拔出数据线。</p>
+            <p class="field-note">完整镜像写入地址 <code>0x0</code> · Flash 参数沿用镜像头 · 支持 esptool-js 可识别的 ESP8266 与 ESP32 系列芯片。写入期间请勿拔出数据线。</p>
+            <details class="advanced-flash">
+              <summary>高级选项</summary>
+              <label class="checkbox-line">
+                <input id="allowMismatch" type="checkbox">
+                <span>允许写入目标芯片不匹配的镜像（不推荐）</span>
+              </label>
+              <p>仅当您确认镜像可用于当前芯片，或明确接受设备可能无法启动时使用。当前项目 Release 固件仅支持 ESP32-S3；ESP8266 无法运行该固件。</p>
+            </details>
           </article>
         </div>
 
@@ -146,7 +157,7 @@
           <div class="terminal" id="terminal" role="log" aria-live="polite" aria-label="刷写日志" tabindex="0"></div>
           <div class="terminal-foot">
             <span><code>460800</code> baud</span>
-            <span><code>0x0</code> · 8MB</span>
+            <span><code>0x0</code> · 自动参数</span>
             <span>esptool-js 0.8.0</span>
           </div>
         </aside>
@@ -163,12 +174,12 @@
         <article class="note-card">
           <span class="note-index">B</span>
           <h2>串口</h2>
-          <p>用带数据线的 USB 线连接 ESP32-S3。若系统没有出现串口，按住 BOOT 再点按 RESET 进入下载模式；同时关闭其他占用串口的工具。</p>
+          <p>用带数据线的 USB 线连接 ESP8266 或 ESP32 系列芯片。若系统没有出现串口，按住 BOOT 再点按 RESET 进入下载模式；同时关闭其他占用串口的工具。</p>
         </article>
         <article class="note-card">
           <span class="note-index">C</span>
           <h2>验证</h2>
-          <p>下载后先核对发布校验和，再开始写入。esptool-js 会在写入后向芯片读取 Flash MD5；完成后设备会自动重启并释放串口。</p>
+          <p>下载后先核对发布校验和与目标芯片，再开始写入。写入后会向芯片读取 Flash MD5；完成后设备会自动重启并释放串口。其他 ESP 芯片可使用本地 full-flash 镜像。</p>
         </article>
       </div>
       <div class="install-source-links">
@@ -178,8 +189,8 @@
       </div>
       <details class="cli-fallback">
         <summary>也可以使用命令行刷写</summary>
-        <pre class="code-block"><code>esptool.py --chip esp32s3 write_flash 0x0 NezhaCyberWifiSec-vX.Y.Z-full-flash.bin</code></pre>
-        <p>完整刷写镜像写入地址为 <code>0x0</code>。单独的应用固件 <code>firmware.bin</code> 写入地址为 <code>0x10000</code>，并需要已有的 bootloader 与分区表。</p>
+        <pre class="code-block"><code>esptool.py --chip auto write_flash 0x0 NezhaCyberWifiSec-vX.Y.Z-full-flash.bin</code></pre>
+        <p>完整刷写镜像写入地址为 <code>0x0</code>。单独的应用固件地址取决于芯片与分区表；网页刷写器接受 full-flash 镜像。当前项目 Release 固件仅适用于 ESP32-S3。</p>
       </details>
     </section>
   </main>

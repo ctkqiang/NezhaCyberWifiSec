@@ -107,8 +107,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 1. 选择 **GitHub Release** 或 **GitLab Release**，再从列表选择版本。
 2. 点击 **下载并校验固件**，页面会下载 `full-flash.bin` 并核对 SHA-256。
-3. 点击 **连接 ESP32-S3**，在浏览器弹出的串口选择窗口中选择设备的 USB 串口。
+3. 点击 **连接 ESP 芯片**，在浏览器弹出的串口选择窗口中选择设备的 USB 串口。
 4. 点击 **写入固件**；ROM 握手、Flash 写入、MD5 校验与设备重启日志会实时显示在页面终端中。
+
+网页刷写器支持 ESP8266、ESP32、ESP32-S2/S3/C2/C3/C5/C6/H2/P4 等 esptool-js 可识别的芯片；固件镜像必须与芯片匹配。当前项目 Release 固件面向 ESP32-S3 N16R8；ESP8266 等其他芯片请使用各自对应的本地 full-flash 镜像，通过“本地固件”载入。
 
 ---
 
@@ -218,7 +220,7 @@ NezhaCyberWifiSec/
 ## 文档
 
 - [界面展示页](docs/index.html)：三种界面、能力、结构与快速开始；打开 HTML 即可预览，或 `python3 -m http.server 8000 --directory docs`。
-- [USB 串口网页刷写](docs/install.html)：在 Chrome / Edge 中选择 GitHub 或 GitLab Release 版本，通过 Web Serial 写入 ESP32-S3，并实时查看串口终端。在线入口：<https://ctkqiang.xin/NezhaCyberWifiSec/install.html>
+- [USB 串口网页刷写](docs/install.html)：在 Chrome / Edge 中选择 GitHub 或 GitLab Release 版本，通过 Web Serial 写入匹配的 ESP 芯片（当前 Release 固件目标为 ESP32-S3；其他 ESP 可使用本地 full-flash 镜像），并实时查看串口终端。在线入口：<https://ctkqiang.xin/NezhaCyberWifiSec/install.html>
 - 在线展示页：<https://ctkqiang.xin/NezhaCyberWifiSec/>
 - GitLab Pages：默认分支的 `pages` job 会把展示页发布到 <https://ctkqiang.gitlab.io/nezhacyberwifisec/>。
 - [Android 客户端说明](app/README.md)：功能、系统无线接入流程、构建方式与代码结构。
@@ -243,6 +245,8 @@ git push gitlab v1.0.0
 流水线会先编译并运行宿主 C11 自测，再在 ESP-IDF 5.5.4 容器中构建 C 固件、在 Android SDK 34 环境中构建 release APK，最后生成校验和并发布。GitHub Actions 也可以在 Actions 页面通过 `workflow_dispatch` 指定一个已有 tag 手动发布。
 
 GitHub Release 的 full-flash 固件与校验和会额外镜像到 `docs/firmware/<tag>/`，供浏览器刷写器从同源站点读取；GitLab Release 的固件则直接通过带 CORS 的 GitLab API artifacts 下载。浏览器刷写器位于 [`docs/install.html`](docs/install.html)。
+
+浏览器刷写器按 esptool-js 支持 ESP8266 与 ESP32 系列芯片；当前项目发布流水线只生成 ESP32-S3 固件。连接其他芯片时请选择对应的本地 full-flash 镜像；默认会阻止写入目标芯片不匹配的镜像。
 
 如需为 APK 使用自己的签名证书，在 GitHub Secrets 或 GitLab CI/CD Variables 中设置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 与 `ANDROID_KEY_PASSWORD`；未设置时使用 Android 调试证书签名。
 

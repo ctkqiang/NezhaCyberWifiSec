@@ -24,11 +24,13 @@ python3 -m http.server 8000 --directory docs
 
 ## USB 串口刷写
 
-`install.html` 使用 Web Serial 与 esptool-js 在浏览器内写入 ESP32-S3。页面通过 GitHub Releases API 与 GitLab Releases API 列出可选择的版本：
+`install.html` 使用 Web Serial 与 esptool-js 在浏览器内写入 ESP8266、ESP32 系列等 ESP 芯片（当前项目 Release 固件目标为 ESP32-S3；其他芯片使用适配的本地 full-flash 镜像）。页面通过 GitHub Releases API 与 GitLab Releases API 列出可选择的版本：
 
 - GitHub Release：读取版本与 SHA-256 digest，固件优先从 `firmware/<tag>/` 同源镜像读取（GitHub Release 资产直链不允许跨域 fetch）。
 - GitLab Release：通过 GitLab API 的 artifacts 端点读取并校验 `sha256sums.txt`。
 - 页面终端会显示下载进度、SHA-256 校验、ROM 握手、Flash 写入与 MD5 校验等日志。
+- 页面从镜像头识别目标芯片；当发布固件目标与已连接芯片不匹配时默认阻止写入，并提示使用匹配的本地镜像。高级选项可显式允许写入不匹配镜像。
+- ESP8266 等非 ESP32 家族镜像按通用 ESP full-flash 处理；写入参数沿用镜像头，不再固定为 8MB / DIO / 80MHz。
 
 ## GitLab Pages
 
