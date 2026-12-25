@@ -5,6 +5,9 @@
 - `index.html`：页面结构与文案
 - `styles.css`：深色视觉系统、响应式布局与标签页样式
 - `app.js`：界面标签切换与命令复制
+- `install.html` / `install.css` / `install.js`：USB 串口网页刷写器：选择 GitHub / GitLab Release 版本、校验固件、连接 Web Serial，并在页面终端显示刷写日志
+- `vendor/esptool-js-0.8.0.js`：本地化的 esptool-js 浏览器库（Apache-2.0，许可证见 `vendor/esptool-js-LICENSE.txt`）
+- `firmware/`：发布流水线镜像的 full-flash 固件与校验和
 - `screenshots/`：已脱敏的界面截图
 - `assets/wechat-donation.png`：支持区微信捐赠二维码
 - 根目录 `../assets/logo.png`：README logo
@@ -18,6 +21,14 @@ python3 -m http.server 8000 --directory docs
 ```
 
 然后访问 `http://localhost:8000/`。
+
+## USB 串口刷写
+
+`install.html` 使用 Web Serial 与 esptool-js 在浏览器内写入 ESP32-S3。页面通过 GitHub Releases API 与 GitLab Releases API 列出可选择的版本：
+
+- GitHub Release：读取版本与 SHA-256 digest，固件优先从 `firmware/<tag>/` 同源镜像读取（GitHub Release 资产直链不允许跨域 fetch）。
+- GitLab Release：通过 GitLab API 的 artifacts 端点读取并校验 `sha256sums.txt`。
+- 页面终端会显示下载进度、SHA-256 校验、ROM 握手、Flash 写入与 MD5 校验等日志。
 
 ## GitLab Pages
 

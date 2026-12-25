@@ -28,5 +28,8 @@ test -f public/styles.css
 test -f public/app.js
 test -f public/screenshots/portal.png
 test -f public/assets/wechat-donation.png
+test -f public/install.html
+test -f public/install.js
+test -f public/vendor/esptool-js-0.8.0.js
 
 find public -maxdepth 2 -type f | sort

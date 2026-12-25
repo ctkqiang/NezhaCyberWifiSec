@@ -101,6 +101,15 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 也可以在 Android Studio 中打开 `app/` 运行。应用包名为 `xin.ctkqiang.cyber.console`。首次连接需要允许“附近的设备”与“位置信息”权限，并在 Android 系统的无线网络确认窗口中选择连接 `NezhaCyber`；连接成功后自动开始扫描附近接入点，切换目标或设备重启后会自动重新请求接入。
 
+### 4. 网页 USB 串口刷写
+
+在桌面版 Chrome 或 Edge 中打开 [USB 串口网页刷写器](docs/install.html)：
+
+1. 选择 **GitHub Release** 或 **GitLab Release**，再从列表选择版本。
+2. 点击 **下载并校验固件**，页面会下载 `full-flash.bin` 并核对 SHA-256。
+3. 点击 **连接 ESP32-S3**，在浏览器弹出的串口选择窗口中选择设备的 USB 串口。
+4. 点击 **写入固件**；ROM 握手、Flash 写入、MD5 校验与设备重启日志会实时显示在页面终端中。
+
 ---
 
 ## 核心能力
@@ -209,6 +218,7 @@ NezhaCyberWifiSec/
 ## 文档
 
 - [界面展示页](docs/index.html)：三种界面、能力、结构与快速开始；打开 HTML 即可预览，或 `python3 -m http.server 8000 --directory docs`。
+- [USB 串口网页刷写](docs/install.html)：在 Chrome / Edge 中选择 GitHub 或 GitLab Release 版本，通过 Web Serial 写入 ESP32-S3，并实时查看串口终端。在线入口：<https://ctkqiang.xin/NezhaCyberWifiSec/install.html>
 - 在线展示页：<https://ctkqiang.xin/NezhaCyberWifiSec/>
 - GitLab Pages：默认分支的 `pages` job 会把展示页发布到 <https://ctkqiang.gitlab.io/nezhacyberwifisec/>。
 - [Android 客户端说明](app/README.md)：功能、系统无线接入流程、构建方式与代码结构。
@@ -231,6 +241,8 @@ git push gitlab v1.0.0
 ```
 
 流水线会先编译并运行宿主 C11 自测，再在 ESP-IDF 5.5.4 容器中构建 C 固件、在 Android SDK 34 环境中构建 release APK，最后生成校验和并发布。GitHub Actions 也可以在 Actions 页面通过 `workflow_dispatch` 指定一个已有 tag 手动发布。
+
+GitHub Release 的 full-flash 固件与校验和会额外镜像到 `docs/firmware/<tag>/`，供浏览器刷写器从同源站点读取；GitLab Release 的固件则直接通过带 CORS 的 GitLab API artifacts 下载。浏览器刷写器位于 [`docs/install.html`](docs/install.html)。
 
 如需为 APK 使用自己的签名证书，在 GitHub Secrets 或 GitLab CI/CD Variables 中设置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 与 `ANDROID_KEY_PASSWORD`；未设置时使用 Android 调试证书签名。
 
