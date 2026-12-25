@@ -26,7 +26,7 @@ endif()
 
 idf_component_register(
     SRCS ${NEZHA_IDF_SOURCES}
-    EMBED_TXTFILES "portal.html"
+    EMBED_TXTFILES "${CMAKE_CURRENT_LIST_DIR}/../portal/portal.html"
     INCLUDE_DIRS
         "../include"
         "../platform"

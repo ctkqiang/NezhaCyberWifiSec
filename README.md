@@ -180,7 +180,7 @@ Web 门户与 Android 终端调用同一套接口；串口日志输出与设备�
 |---|---|---|
 | 固件 | 纯 C11、ESP-IDF 5.5.4、ESP32-S3 | `platform/`、`src/` |
 | 串口终端 | `make monitor` + 实时捕获 | `platform/esp32s3_console.c` |
-| Web 门户 | 单文件 HTML、CSS、JavaScript、WebSocket | `src/portal.html` |
+| Web 门户 | 单文件 HTML、CSS、JavaScript、WebSocket | `portal/portal.html` |
 | Android 终端 | Kotlin、Jetpack Compose、OkHttp、Android 10+ | `app/` |
 | BLE | ESP-IDF NimBLE、观察者 + Central 角色 | `platform/esp32s3_bluetooth_log.c` |
 | 文档展示 | HTML + CSS + 原生 JavaScript（shadcn 风格） | `docs/index.html` |
@@ -192,8 +192,9 @@ Web 门户与 Android 终端调用同一套接口；串口日志输出与设备�
 NezhaCyberWifiSec/
 ├── .github/workflows/       # GitHub Actions：C 固件、Android APK 与 Release
 ├── .gitlab-ci.yml           # GitLab CI/CD：测试、构建与 GitLab Release
+├── portal/                  # Web 门户（单文件 HTML/CSS/JavaScript）
 ├── platform/                # ESP32-S3 适配：门户、BLE、原始帧、日志流
-├── src/                     # 纯 C11 核心协议、反认证引擎与门户 HTML
+├── src/                     # 纯 C11 核心协议、反认证引擎与门户逻辑
 ├── include/                 # 公共头文件与项目配置
 ├── tests/                   # 宿主 C11 自测
 ├── app/                     # Android 客户端（Kotlin / Jetpack Compose）
