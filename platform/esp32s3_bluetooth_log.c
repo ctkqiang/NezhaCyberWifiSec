@@ -18,6 +18,8 @@
 #define NZ_BLUETOOTH_LOG_NAME_SIZE 48u
 #define NZ_BLUETOOTH_LOG_ADDRESS_TEXT_SIZE 18u
 #define NZ_BLUETOOTH_LOG_SIGNAL_TEXT_SIZE 24u
+#define NZ_BLUETOOTH_LOG_SCAN_INTERVAL 320u
+#define NZ_BLUETOOTH_LOG_SCAN_WINDOW 32u
 
 typedef struct {
     bool in_use;
@@ -174,6 +176,8 @@ static void nz_bluetooth_log_start_scan(void) {
     memset(&parameters, 0, sizeof(parameters));
     parameters.passive = 1;
     parameters.filter_duplicates = 1;
+    parameters.itvl = NZ_BLUETOOTH_LOG_SCAN_INTERVAL;
+    parameters.window = NZ_BLUETOOTH_LOG_SCAN_WINDOW;
     result = ble_gap_disc(own_address_type,
                           BLE_HS_FOREVER,
                           &parameters,
