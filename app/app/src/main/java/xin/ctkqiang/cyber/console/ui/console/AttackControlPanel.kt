@@ -193,6 +193,21 @@ private fun TargetPreview(
                 color = ConsolePalette.TextMuted,
             )
         }
+        if (
+            status != null &&
+            selectedAccessPoint != null &&
+            selectedAccessPoint.channel != status.channel
+        ) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = ConsoleText.channelSwitchWarning(
+                    targetChannel = selectedAccessPoint.channel,
+                    currentChannel = status.channel,
+                ),
+                style = ConsoleTypography.helper,
+                color = ConsolePalette.Warning,
+            )
+        }
         if (status != null && !status.attackActive && (status.attackFramesSent + status.attackFramesFailed) > 0) {
             Spacer(Modifier.height(10.dp))
             Box(

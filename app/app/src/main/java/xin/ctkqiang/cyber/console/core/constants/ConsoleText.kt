@@ -205,6 +205,12 @@ object ConsoleText {
 
     fun readyToStartUnicast(seconds: Int, clientAddress: String): String = "准备就绪：仅向终端 $clientAddress 发送 $seconds 秒反认证。"
 
+    fun channelSwitchWarning(targetChannel: Int, currentChannel: Int): String {
+        val target = targetChannel.toString().padStart(2, '0')
+        val current = currentChannel.toString().padStart(2, '0')
+        return "目标信道 $target 与设备当前信道 $current 不同；开始反认证会切换设备信道，Wi-Fi 将短暂断开并自动恢复。"
+    }
+
     fun logUnread(count: Int): String = "未读 $count 行"
 
     fun logLineCapacity(count: Int, limit: Int): String = "$count / $limit 行"
