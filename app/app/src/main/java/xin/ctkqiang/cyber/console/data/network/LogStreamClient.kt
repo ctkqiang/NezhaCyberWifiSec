@@ -36,6 +36,7 @@ class LogStreamClient(
         .writeTimeout(0, TimeUnit.MILLISECONDS)
         .callTimeout(0, TimeUnit.MILLISECONDS)
         .retryOnConnectionFailure(false)
+        .socketFactory(DeviceSocketFactory)
         .build()
     private val streamRequest: Request = Request.Builder().url(streamAddress).build()
     private val streamScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

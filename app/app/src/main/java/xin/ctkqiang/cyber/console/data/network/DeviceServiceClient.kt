@@ -27,6 +27,7 @@ class DeviceServiceClient(
         .writeTimeout(DeviceContract.WRITE_TIMEOUT_MILLISECONDS, TimeUnit.MILLISECONDS)
         .callTimeout(DeviceContract.CALL_TIMEOUT_MILLISECONDS, TimeUnit.MILLISECONDS)
         .retryOnConnectionFailure(true)
+        .socketFactory(DeviceSocketFactory)
         .build()
 
     suspend fun get(path: String, timeoutMilliseconds: Long): String {

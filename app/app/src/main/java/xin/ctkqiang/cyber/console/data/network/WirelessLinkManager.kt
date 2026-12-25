@@ -74,6 +74,7 @@ class WirelessLinkManager(context: Context) {
                         publish(WirelessLinkPhase.FAILED)
                         return@post
                     }
+                    DeviceSocketFactory.bind(network)
                     boundNetwork = network
                     publish(WirelessLinkPhase.AVAILABLE)
                 }
@@ -88,6 +89,7 @@ class WirelessLinkManager(context: Context) {
                     DiagnosticRecorder.record(DiagnosticTags.LINK, "onLost bound=${boundNetwork == network}")
                     if (boundNetwork == network) {
                         connectivityManager.bindProcessToNetwork(null)
+                        DeviceSocketFactory.bind(null)
                         boundNetwork = null
                     }
                     val registeredCallback = networkCallback
@@ -115,6 +117,7 @@ class WirelessLinkManager(context: Context) {
                     }
                     if (boundNetwork != null) {
                         connectivityManager.bindProcessToNetwork(null)
+                        DeviceSocketFactory.bind(null)
                         boundNetwork = null
                     }
                     publish(WirelessLinkPhase.UNAVAILABLE)
@@ -168,6 +171,7 @@ class WirelessLinkManager(context: Context) {
         if (!bound) {
             return false
         }
+        DeviceSocketFactory.bind(existingNetwork)
         boundNetwork = existingNetwork
         publish(WirelessLinkPhase.AVAILABLE)
         return true
@@ -182,6 +186,7 @@ class WirelessLinkManager(context: Context) {
         }
         if (boundNetwork != null) {
             connectivityManager.bindProcessToNetwork(null)
+            DeviceSocketFactory.bind(null)
             boundNetwork = null
         }
     }
