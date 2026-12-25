@@ -3,10 +3,13 @@ package xin.ctkqiang.cyber.console.ui.console
 import android.app.Application
 import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import xin.ctkqiang.cyber.console.core.constants.ConsoleText
 import xin.ctkqiang.cyber.console.core.constants.DeviceContract
+import xin.ctkqiang.cyber.console.core.constants.DiagnosticTags
+import xin.ctkqiang.cyber.console.core.diagnostics.DiagnosticRecorder
 import xin.ctkqiang.cyber.console.core.format.DeviceMessageNormalizer
 import xin.ctkqiang.cyber.console.core.format.HardwareAddressValidator
 import xin.ctkqiang.cyber.console.data.model.AccessPoint
@@ -58,6 +61,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
     private var logSequence: Long = 0L
 
     init {
+        DiagnosticRecorder.initialize(application)
         observeLogStreams()
         observeWirelessSignals()
         beginInitialConnection()
@@ -613,19 +617,27 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private suspend fun verifyDeviceConnection(): Boolean {
+        Log.i(DiagnosticTags.CONSOLE, "开始验证设备 HTTP 链路")
         repeat(DeviceContract.VERIFY_ATTEMPTS) { attempt ->
             if (refreshStatusOnce(DeviceContract.VERIFY_TIMEOUT_MILLISECONDS)) {
+                Log.i(DiagnosticTags.CONSOLE, "设备 HTTP 链路验证成功")
                 consecutiveStatusFailures = 0
                 return true
             }
+            Log.w(
+                DiagnosticTags.CONSOLE,
+                "设备 HTTP 链路验证失败，尝试 ${attempt + 1}/${DeviceContract.VERIFY_ATTEMPTS}",
+            )
             if (attempt < DeviceContract.VERIFY_ATTEMPTS - 1) {
                 delay(DeviceContract.VERIFY_RETRY_DELAY_MILLISECONDS)
             }
         }
+        Log.w(DiagnosticTags.CONSOLE, "设备 HTTP 链路验证全部失败")
         return false
     }
 
     private fun becomeOnline(reused: Boolean, recovered: Boolean) {
+        Log.i(DiagnosticTags.CONSOLE, "设备已上线，reused=$reused，recovered=$recovered")
         val restartCompleted = isRestartInProgress
         isRestartInProgress = false
         automaticRecoveryAttempts = 0
@@ -661,6 +673,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun startRecovery(initialDelayMilliseconds: Long = DeviceContract.RECOVERY_DELAY_MILLISECONDS) {
+        Log.i(DiagnosticTags.CONSOLE, "进入链路恢复，delay=$initialDelayMilliseconds")
         if (automaticRecoveryAttempts >= DeviceContract.MAX_AUTOMATIC_RECOVERY_ATTEMPTS) {
             moveToUnavailable(ConsoleText.RECOVERY_EXHAUSTED_NOTE)
             return
@@ -721,6 +734,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun moveToUnavailable(note: String) {
+        Log.w(DiagnosticTags.CONSOLE, "进入设备未接入状态：$note")
         isRestartInProgress = false
         automaticRecoveryAttempts = 0
         permissionRequestInFlight = false
@@ -822,6 +836,11 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
+                DiagnosticRecorder.record(
+                    DiagnosticTags.CONSOLE,
+                    "状态请求失败 timeout=$timeoutMilliseconds",
+                    exception,
+                )
                 return@withLock false
             }
             applyDeviceStatus(status)
@@ -984,6 +1003,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
             delay(DeviceContract.CONNECTION_REQUEST_TIMEOUT_MILLISECONDS)
             val phase = _screenState.value.connectionPhase
             if (phase == ConnectionPhase.CONNECTING || phase == ConnectionPhase.RESTARTING) {
+                Log.w(DiagnosticTags.CONSOLE, "等待系统确认无线网络超时")
                 connectionRequestTimeoutJob = null
                 moveToUnavailable(ConsoleText.CONNECTION_TIMEOUT_NOTE)
             }
@@ -992,7 +1012,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
 
     private fun permissionDisplayName(): String {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ConsoleText.NEARBY_PERMISSION_NAME
+            ConsoleText.NEARBY_AND_LOCATION_PERMISSION_NAME
         } else {
             ConsoleText.LOCATION_PERMISSION_NAME
         }

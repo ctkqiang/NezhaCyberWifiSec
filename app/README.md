@@ -39,7 +39,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 打开应用后：
 
-1. 允许应用请求的“附近的设备”权限（Android 10–12 为位置信息权限）。
+1. 允许应用请求的“附近的设备”与“位置信息”权限（Android 10–12 为位置信息权限）。
 2. 在 Android 系统的无线接入确认窗口中选择连接 `NezhaCyber`。
 3. 应用会自动读取设备状态并显示接入点列表；选择目标后即可开始操作。
 
@@ -48,6 +48,8 @@ Android 系统会为 `NezhaCyber` 显示标准接入确认窗口；在目标信�
 ## 自动无线接入
 
 应用使用 Android 10 起提供的 `ConnectivityManager.requestNetwork()` 与 `WifiNetworkSpecifier`，仅匹配 Wi-Fi 传输与网络名 `NezhaCyber`，并移除 `NET_CAPABILITY_INTERNET` 能力，以便系统允许无互联网的本地热点。系统确认后，应用通过 `bindProcessToNetwork()` 绑定该网络，所有请求自动发往固定的 `http://192.168.4.1`。
+
+Android 13 及以上系统在选择无线网络时仍需要精确位置权限，因此应用会同时申请 `NEARBY_WIFI_DEVICES` 与 `ACCESS_FINE_LOCATION`；请保持系统定位服务开启。
 
 启动顺序：
 

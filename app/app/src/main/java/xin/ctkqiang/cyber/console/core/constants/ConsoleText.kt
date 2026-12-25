@@ -58,6 +58,7 @@ object ConsoleText {
     const val LINK_READY_AFTER_RESTART = "设备已重启并重新上线。"
 
     const val NEARBY_PERMISSION_NAME = "附近的设备"
+    const val NEARBY_AND_LOCATION_PERMISSION_NAME = "附近的设备与位置信息"
     const val LOCATION_PERMISSION_NAME = "位置信息"
     const val RETRY_CONNECTION = "重新接入"
     const val RETRY_NOW = "立即重连"

@@ -11,8 +11,11 @@ import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.core.content.ContextCompat
 import xin.ctkqiang.cyber.console.core.constants.DeviceContract
+import xin.ctkqiang.cyber.console.core.constants.DiagnosticTags
+import xin.ctkqiang.cyber.console.core.diagnostics.DiagnosticRecorder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +34,10 @@ class WirelessLinkManager(context: Context) {
 
     fun requiredPermissionNames(): List<String> {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            listOf(Manifest.permission.NEARBY_WIFI_DEVICES)
+            listOf(
+                Manifest.permission.NEARBY_WIFI_DEVICES,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            )
         } else {
             listOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
@@ -50,13 +56,18 @@ class WirelessLinkManager(context: Context) {
         releaseCurrentConnection()
         val requestGeneration = generation + 1
         generation = requestGeneration
+        Log.i(DiagnosticTags.LINK, "开始请求 NezhaCyber 无线网络，generation=$requestGeneration")
+        DiagnosticRecorder.record(DiagnosticTags.LINK, "requestDeviceNetwork generation=$requestGeneration")
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 mainHandler.post {
                     if (generation != requestGeneration) {
+                        Log.i(DiagnosticTags.LINK, "忽略过期 onAvailable，generation=$requestGeneration")
                         return@post
                     }
                     val bound = connectivityManager.bindProcessToNetwork(network)
+                    Log.i(DiagnosticTags.LINK, "onAvailable，bindProcessToNetwork=$bound")
+                    DiagnosticRecorder.record(DiagnosticTags.LINK, "onAvailable bindProcessToNetwork=$bound")
                     if (!bound) {
                         releaseCurrentConnection()
                         publish(WirelessLinkPhase.FAILED)
@@ -72,6 +83,8 @@ class WirelessLinkManager(context: Context) {
                     if (generation != requestGeneration) {
                         return@post
                     }
+                    Log.i(DiagnosticTags.LINK, "onLost，已绑定网络=${boundNetwork == network}")
+                    DiagnosticRecorder.record(DiagnosticTags.LINK, "onLost bound=${boundNetwork == network}")
                     if (boundNetwork == network) {
                         connectivityManager.bindProcessToNetwork(null)
                         boundNetwork = null
@@ -91,6 +104,8 @@ class WirelessLinkManager(context: Context) {
                     if (generation != requestGeneration) {
                         return@post
                     }
+                    Log.w(DiagnosticTags.LINK, "onUnavailable，系统未能完成无线接入")
+                    DiagnosticRecorder.record(DiagnosticTags.LINK, "onUnavailable")
                     val registeredCallback = networkCallback
                     networkCallback = null
                     generation += 1
@@ -116,11 +131,17 @@ class WirelessLinkManager(context: Context) {
             .build()
         try {
             connectivityManager.requestNetwork(request, callback)
+            Log.i(DiagnosticTags.LINK, "requestNetwork 已提交")
+            DiagnosticRecorder.record(DiagnosticTags.LINK, "requestNetwork submitted")
             publish(WirelessLinkPhase.REQUESTING)
         } catch (exception: SecurityException) {
+            Log.e(DiagnosticTags.LINK, "requestNetwork 权限不足", exception)
+            DiagnosticRecorder.record(DiagnosticTags.LINK, "requestNetwork SecurityException", exception)
             releaseCurrentConnection()
             publish(WirelessLinkPhase.FAILED)
         } catch (exception: IllegalArgumentException) {
+            Log.e(DiagnosticTags.LINK, "requestNetwork 参数无效", exception)
+            DiagnosticRecorder.record(DiagnosticTags.LINK, "requestNetwork IllegalArgumentException", exception)
             releaseCurrentConnection()
             publish(WirelessLinkPhase.FAILED)
         }

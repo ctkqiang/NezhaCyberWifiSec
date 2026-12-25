@@ -1,7 +1,10 @@
 package xin.ctkqiang.cyber.console.data.network
 
+import android.util.Log
 import xin.ctkqiang.cyber.console.core.constants.ConsoleText
 import xin.ctkqiang.cyber.console.core.constants.DeviceContract
+import xin.ctkqiang.cyber.console.core.constants.DiagnosticTags
+import xin.ctkqiang.cyber.console.core.diagnostics.DiagnosticRecorder
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -53,6 +56,16 @@ class DeviceServiceClient(
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, exception: IOException) {
+                    Log.w(
+                        DiagnosticTags.SERVICE,
+                        "设备请求失败：${request.url.encodedPath}，超时=${timeoutMilliseconds}ms",
+                        exception,
+                    )
+                    DiagnosticRecorder.record(
+                        DiagnosticTags.SERVICE,
+                        "请求失败 path=${request.url.encodedPath} timeout=$timeoutMilliseconds",
+                        exception,
+                    )
                     if (continuation.isActive) {
                         continuation.resumeWithException(
                             DeviceRequestException(ConsoleText.ERROR_DEVICE_UNREACHABLE, exception),
