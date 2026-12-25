@@ -221,9 +221,12 @@ static esp_err_t nz_portal_handle_start(httpd_req_t *request) {
     nz_mac_address_t station;
     const nz_mac_address_t *station_pointer = NULL;
     uint32_t current_time_milliseconds = nz_portal_current_time_milliseconds();
+    char attack_network[NZ_PORTAL_SSID_MAX_LENGTH + 1u];
+    uint8_t attack_channel = 0;
     nz_result_t result;
     bool success = false;
 
+    memset(attack_network, 0, sizeof(attack_network));
     if (NEZHA_ENABLE_ACTIVE_TX == 0 || NEZHA_ESP32S3_RAW_DEAUTH_BACKEND == 0) {
         return nz_portal_send_result(request, false, "当前构建未启用原始 Deauth 发送");
     }
@@ -256,6 +259,8 @@ static esp_err_t nz_portal_handle_start(httpd_req_t *request) {
             current_time_milliseconds + NZ_PORTAL_REPLY_DELAY_MILLISECONDS;
         s_portal_error = false;
         nz_portal_set_message(&s_portal, "Deauth 已开始，正在切换到目标信道");
+        memcpy(attack_network, s_portal.attack.ssid, sizeof(attack_network));
+        attack_channel = s_portal.attack.channel;
         success = true;
     } else {
         nz_portal_set_message(&s_portal, nz_portal_attack_error_text(result));
@@ -263,6 +268,10 @@ static esp_err_t nz_portal_handle_start(httpd_req_t *request) {
     nz_portal_unlock();
 
     if (success) {
+        ESP_LOGI(TAG,
+                 "开始反认证：网络=%s，目标信道=%u",
+                 attack_network,
+                 (unsigned) attack_channel);
         return nz_portal_send_result(request, true, "Deauth 已开始");
     }
     return nz_portal_send_result(request, false, nz_portal_attack_error_text(result));
@@ -654,7 +663,6 @@ void nz_esp32s3_portal_poll(void) {
     }
 
     if (attack_due) {
-        ESP_LOGI(TAG, "开始反认证：网络=%s，目标信道=%u", attack.ssid, (unsigned) target_channel);
         if (!nz_portal_switch_channel(target_channel)) {
             nz_portal_lock();
             nz_portal_set_message(&s_portal, "无法切换到目标信道，Deauth 已停止");
