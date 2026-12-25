@@ -2,12 +2,10 @@ package xin.ctkqiang.cyber.console.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -30,33 +28,26 @@ fun ConsoleNoticeBar(
     val foreground = noticeForeground(notice.tone)
     val background = noticeBackground(notice.tone)
     val border = noticeBorder(notice.tone)
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(2.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(background, shape)
             .border(1.dp, border, shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 11.dp, vertical = 9.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            modifier = Modifier
-                .padding(top = 6.dp)
-                .size(7.dp)
-                .background(foreground, RoundedCornerShape(50)),
+        Text(
+            text = "[ ${noticeLabel(notice.tone)} ]",
+            style = ConsoleTypography.badge,
+            color = foreground,
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(9.dp))
         Text(
             text = notice.message,
             style = ConsoleTypography.notice,
             color = if (notice.tone == ConsoleTone.NEUTRAL) ConsolePalette.TextPrimary else foreground,
             modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = noticeLabel(notice.tone),
-            style = ConsoleTypography.badge,
-            color = foreground,
         )
     }
 }

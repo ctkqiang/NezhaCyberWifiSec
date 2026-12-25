@@ -6,22 +6,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 object ConsoleTypography {
-    private val family = FontFamily.SansSerif
-    private val monoFamily = FontFamily.Monospace
+    private val family = FontFamily.Monospace
 
     val brand = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp,
+        fontSize = 21.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 2.sp,
     )
     val brandSubtitle = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
+        fontWeight = FontWeight.Normal,
+        fontSize = 9.sp,
+        lineHeight = 13.sp,
+        letterSpacing = 1.2.sp,
     )
     val brandMark = TextStyle(
         fontFamily = family,
@@ -31,81 +30,82 @@ object ConsoleTypography {
     )
     val panelIndex = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 10.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = 0.8.sp,
     )
     val panelTitle = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.6.sp,
     )
     val badge = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.2.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 10.sp,
+        lineHeight = 13.sp,
+        letterSpacing = 0.5.sp,
     )
     val label = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp,
+        fontWeight = FontWeight.Normal,
+        fontSize = 10.5.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.6.sp,
     )
     val value = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
     )
     val valueStrong = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.5.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.2.sp,
     )
     val body = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
+        fontSize = 12.5.sp,
+        lineHeight = 19.sp,
     )
     val bodySmall = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 17.sp,
     )
     val helper = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
+        fontSize = 10.5.sp,
+        lineHeight = 16.sp,
     )
     val button = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.1.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 12.5.sp,
+        lineHeight = 17.sp,
+        letterSpacing = 0.6.sp,
     )
     val buttonSmall = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.1.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 10.5.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.4.sp,
     )
     val notice = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 17.sp,
     )
     val countdown = TextStyle(
         fontFamily = family,
@@ -116,58 +116,59 @@ object ConsoleTypography {
     )
     val frameCount = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 26.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        lineHeight = 24.sp,
     )
     val logLine = TextStyle(
-        fontFamily = monoFamily,
+        fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 19.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 18.sp,
     )
     val logGutter = TextStyle(
-        fontFamily = monoFamily,
+        fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 10.sp,
-        lineHeight = 19.sp,
+        fontSize = 9.5.sp,
+        lineHeight = 18.sp,
     )
     val field = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.3.sp,
     )
     val fieldPlaceholder = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 12.sp,
+        lineHeight = 19.sp,
     )
     val duration = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
     )
     val emptyTitle = TextStyle(
         fontFamily = family,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 12.5.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.2.sp,
     )
     val emptyBody = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 18.sp,
     )
     val footer = TextStyle(
         fontFamily = family,
         fontWeight = FontWeight.Normal,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp,
+        fontSize = 9.5.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.7.sp,
     )
 }

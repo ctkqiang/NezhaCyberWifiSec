@@ -96,8 +96,8 @@ private fun DurationOption(
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .background(backgroundColor, RoundedCornerShape(16.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .background(backgroundColor, RoundedCornerShape(2.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(2.dp))
             .selectable(
                 selected = selected,
                 enabled = enabled,

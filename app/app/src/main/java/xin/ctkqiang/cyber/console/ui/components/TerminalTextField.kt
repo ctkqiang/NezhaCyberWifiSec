@@ -73,8 +73,8 @@ fun TerminalTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .background(ConsolePalette.Field, RoundedCornerShape(16.dp))
-                .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+                .background(ConsolePalette.Field, RoundedCornerShape(2.dp))
+                .border(1.dp, borderColor, RoundedCornerShape(2.dp))
                 .onFocusChanged { focusState -> focused = focusState.isFocused }
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             keyboardOptions = KeyboardOptions(

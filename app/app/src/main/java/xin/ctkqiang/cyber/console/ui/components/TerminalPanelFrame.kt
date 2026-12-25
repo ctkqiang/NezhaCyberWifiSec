@@ -16,7 +16,7 @@ fun TerminalPanelFrame(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(2.dp)
     Box(
         modifier = modifier
             .clip(shape)

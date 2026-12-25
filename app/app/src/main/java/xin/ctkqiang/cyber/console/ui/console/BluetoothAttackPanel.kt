@@ -155,8 +155,8 @@ private fun BluetoothTargetPreview(selectedDevice: BluetoothDevice?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ConsolePalette.Field, RoundedCornerShape(16.dp))
-            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(16.dp))
+            .background(ConsolePalette.Field, RoundedCornerShape(2.dp))
+            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(2.dp))
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
         if (selectedDevice != null) {
@@ -262,8 +262,8 @@ private fun BluetoothDeviceList(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(ConsolePalette.Field, RoundedCornerShape(16.dp))
-                        .border(1.dp, ConsolePalette.Border, RoundedCornerShape(16.dp))
+                        .background(ConsolePalette.Field, RoundedCornerShape(2.dp))
+                        .border(1.dp, ConsolePalette.Border, RoundedCornerShape(2.dp))
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                 ) {
                     Text(
@@ -319,8 +319,8 @@ private fun BluetoothDeviceRow(
 
     Row(
         modifier = modifier
-            .background(backgroundColor, RoundedCornerShape(16.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .background(backgroundColor, RoundedCornerShape(2.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(2.dp))
             .selectable(
                 selected = selected,
                 enabled = enabled,
@@ -332,28 +332,12 @@ private fun BluetoothDeviceRow(
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            modifier = Modifier
-                .padding(top = 3.dp)
-                .size(18.dp)
-                .clip(CircleShape)
-                .border(
-                    width = 2.dp,
-                    color = if (selected) ConsolePalette.Accent else ConsolePalette.BorderStrong,
-                    shape = CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(ConsolePalette.Accent),
-                )
-            }
-        }
-        Spacer(Modifier.width(10.dp))
+        Text(
+            text = if (selected) "▸" else " ",
+            style = ConsoleTypography.valueStrong,
+            color = ConsolePalette.Accent,
+            modifier = Modifier.width(15.dp),
+        )
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -389,15 +373,15 @@ private fun BluetoothLiveMonitor(attack: BluetoothAttackStatus) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ConsolePalette.WarningSurface, RoundedCornerShape(16.dp))
-            .border(1.dp, ConsolePalette.WarningBorder, RoundedCornerShape(16.dp))
+            .background(ConsolePalette.WarningSurface, RoundedCornerShape(2.dp))
+            .border(1.dp, ConsolePalette.WarningBorder, RoundedCornerShape(2.dp))
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .size(6.dp)
-                    .background(ConsolePalette.Warning, RoundedCornerShape(16.dp)),
+                    .background(ConsolePalette.Warning, RoundedCornerShape(2.dp)),
             )
             Spacer(Modifier.width(7.dp))
             Text(

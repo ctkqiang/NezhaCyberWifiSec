@@ -33,8 +33,8 @@ fun StatusStrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .background(ConsolePalette.SurfaceRaised, RoundedCornerShape(16.dp))
-            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(16.dp)),
+            .background(ConsolePalette.SurfaceRaised, RoundedCornerShape(2.dp))
+            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(2.dp)),
     ) {
         if (maxWidth >= 280.dp) {
             Row(modifier = Modifier.height(IntrinsicSize.Min)) {

@@ -54,7 +54,7 @@ fun AttackControlPanel(
         else -> ConsoleText.ATTACK_STATE_IDLE
     }
     val stateTone = if (activeStatus != null || state.startingAttack || state.stoppingAttack) {
-        ConsoleTone.WARNING
+        ConsoleTone.DANGER
     } else {
         ConsoleTone.NEUTRAL
     }
@@ -147,8 +147,8 @@ private fun TargetPreview(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ConsolePalette.Field, RoundedCornerShape(16.dp))
-            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(16.dp))
+            .background(ConsolePalette.Field, RoundedCornerShape(2.dp))
+            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(2.dp))
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
         if (selectedAccessPoint != null) {
@@ -239,21 +239,21 @@ private fun LiveAttackMonitor(status: DeviceStatus) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ConsolePalette.WarningSurface, RoundedCornerShape(16.dp))
-            .border(1.dp, ConsolePalette.WarningBorder, RoundedCornerShape(16.dp))
+            .background(ConsolePalette.DangerSurface, RoundedCornerShape(2.dp))
+            .border(1.dp, ConsolePalette.DangerBorder, RoundedCornerShape(2.dp))
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .size(6.dp)
-                    .background(ConsolePalette.Warning, RoundedCornerShape(16.dp)),
+                    .background(ConsolePalette.Danger, RoundedCornerShape(2.dp)),
             )
             Spacer(Modifier.width(7.dp))
             Text(
                 text = ConsoleText.ATTACK_ACTIVE_TITLE,
                 style = ConsoleTypography.valueStrong,
-                color = ConsolePalette.Warning,
+                color = ConsolePalette.Danger,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -271,7 +271,7 @@ private fun LiveAttackMonitor(status: DeviceStatus) {
                 Text(
                     text = ConsoleNumbers.formatCountdown(status.attackSecondsLeft),
                     style = ConsoleTypography.countdown,
-                    color = ConsolePalette.Warning,
+                    color = ConsolePalette.Danger,
                     maxLines = 1,
                 )
             }

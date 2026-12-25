@@ -2,7 +2,7 @@ package xin.ctkqiang.cyber.console.core.constants
 
 object ConsoleText {
     const val BRAND = "NezhaCyber"
-    const val CONSOLE_SUBTITLE = "无线安全控制台"
+    const val CONSOLE_SUBTITLE = "无线安全红队工作台"
     const val FOOTER = "仅限已书面授权的无线安全测试环境。"
     const val BRAND_MARK = "哪"
     const val UNKNOWN_VALUE = "—"
@@ -10,13 +10,13 @@ object ConsoleText {
     const val DISABLED = "未启用"
 
     const val PANEL_INDEX_LINK = "01"
-    const val PANEL_TITLE_LINK = "设备连接"
+    const val PANEL_TITLE_LINK = "设备链路"
     const val PANEL_INDEX_ACCESS_POINTS = "02"
     const val PANEL_TITLE_ACCESS_POINTS = "附近接入点"
     const val PANEL_INDEX_ATTACK = "03"
-    const val PANEL_TITLE_ATTACK = "Wi-Fi 反认证"
+    const val PANEL_TITLE_ATTACK = "WLAN 反认证"
     const val PANEL_INDEX_BLUETOOTH = "04"
-    const val PANEL_TITLE_BLUETOOTH = "蓝牙连接压制"
+    const val PANEL_TITLE_BLUETOOTH = "BLE 连接压制"
     const val PANEL_INDEX_LOG = "05"
     const val PANEL_TITLE_LOG = "实时日志"
 

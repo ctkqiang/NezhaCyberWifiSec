@@ -140,8 +140,8 @@ private fun AccessPointEmptyState(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ConsolePalette.Field, RoundedCornerShape(16.dp))
-            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(16.dp))
+            .background(ConsolePalette.Field, RoundedCornerShape(2.dp))
+            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(2.dp))
             .padding(horizontal = 14.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center,
     ) {

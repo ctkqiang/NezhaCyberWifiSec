@@ -195,26 +195,21 @@ private fun CapabilityItem(
             valueColor = ConsolePalette.TextMuted
         }
     }
-    Row(
-        modifier = Modifier
-            .background(ConsolePalette.SurfaceRaised, RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .background(valueColor, RoundedCornerShape(50)),
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = if (enabled == true) "■" else "□",
+            style = ConsoleTypography.badge,
+            color = valueColor,
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             text = label,
             style = ConsoleTypography.label,
             color = ConsolePalette.TextSecondary,
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
-            text = valueText,
+            text = "[ $valueText ]",
             style = ConsoleTypography.badge,
             color = valueColor,
         )

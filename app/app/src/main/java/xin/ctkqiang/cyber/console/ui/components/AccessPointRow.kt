@@ -13,10 +13,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,14 +43,13 @@ fun AccessPointRow(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val focused by interactionSource.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(2.dp)
     val backgroundColor = when {
         selected -> ConsolePalette.AccentSurface
         pressed && enabled -> ConsolePalette.SurfaceRaised
         else -> ConsolePalette.Field
     }
     val borderColor = when {
-        selected && enabled -> ConsolePalette.Accent
         selected -> ConsolePalette.AccentDim
         focused && enabled -> ConsolePalette.AccentDim
         enabled -> ConsolePalette.Border
@@ -66,8 +62,7 @@ fun AccessPointRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(backgroundColor)
+            .background(backgroundColor, shape)
             .border(1.dp, borderColor, shape)
             .selectable(
                 selected = selected,
@@ -77,9 +72,15 @@ fun AccessPointRow(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 9.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.Top,
     ) {
+        Text(
+            text = if (selected) "▸" else " ",
+            style = ConsoleTypography.valueStrong,
+            color = ConsolePalette.Accent,
+            modifier = Modifier.width(15.dp),
+        )
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -91,121 +92,53 @@ fun AccessPointRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.width(8.dp))
-                SecurityTag(
-                    secure = accessPoint.secure,
-                    enabled = enabled || selected,
+                Text(
+                    text = if (accessPoint.secure) "已加密" else "开放",
+                    style = ConsoleTypography.label,
+                    color = if (accessPoint.secure) ConsolePalette.Success else ConsolePalette.Warning,
+                    maxLines = 1,
                 )
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = accessPoint.accessPointAddress.ifEmpty { ConsoleText.UNKNOWN_VALUE },
-                style = ConsoleTypography.bodySmall,
-                color = secondaryTextColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(3.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = accessPoint.accessPointAddress.ifEmpty { ConsoleText.UNKNOWN_VALUE },
+                    style = ConsoleTypography.bodySmall,
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                )
+                Text(
+                    text = "CH ${ConsoleNumbers.formatChannel(accessPoint.channel)}",
+                    style = ConsoleTypography.bodySmall,
+                    color = secondaryTextColor,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.height(5.dp))
+            Row(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MetaText(
-                    label = ConsoleText.CHANNEL,
-                    value = ConsoleNumbers.formatChannel(accessPoint.channel),
-                    color = secondaryTextColor,
+                Text(
+                    text = ConsoleText.SIGNAL_STRENGTH,
+                    style = ConsoleTypography.label,
+                    color = ConsolePalette.TextMuted,
                 )
-                SignalMeta(
+                Spacer(Modifier.width(6.dp))
+                SignalMeter(
                     signalStrengthDbm = accessPoint.signalStrengthDbm,
-                    color = secondaryTextColor,
                     active = enabled || selected,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = ConsoleNumbers.formatSignalStrength(accessPoint.signalStrengthDbm),
+                    style = ConsoleTypography.bodySmall,
+                    color = secondaryTextColor,
                 )
             }
         }
-        Spacer(Modifier.width(12.dp))
-        SelectionIndicator(selected = selected, enabled = enabled)
-    }
-}
-
-@Composable
-private fun MetaText(
-    label: String,
-    value: String,
-    color: Color,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = label,
-            style = ConsoleTypography.label,
-            color = ConsolePalette.TextMuted,
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = value,
-            style = ConsoleTypography.bodySmall,
-            color = color,
-        )
-    }
-}
-
-@Composable
-private fun SignalMeta(
-    signalStrengthDbm: Int?,
-    color: Color,
-    active: Boolean,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = ConsoleText.SIGNAL_STRENGTH,
-            style = ConsoleTypography.label,
-            color = ConsolePalette.TextMuted,
-        )
-        Spacer(Modifier.width(6.dp))
-        SignalMeter(
-            signalStrengthDbm = signalStrengthDbm,
-            active = active,
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            text = ConsoleNumbers.formatSignalStrength(signalStrengthDbm),
-            style = ConsoleTypography.bodySmall,
-            color = color,
-        )
-    }
-}
-
-@Composable
-private fun SecurityTag(
-    secure: Boolean,
-    enabled: Boolean,
-) {
-    val color = when {
-        !enabled -> ConsolePalette.TextMuted
-        secure -> ConsolePalette.Success
-        else -> ConsolePalette.Warning
-    }
-    val background = when {
-        !enabled -> ConsolePalette.SurfaceRaised
-        secure -> ConsolePalette.SuccessSurface
-        else -> ConsolePalette.WarningSurface
-    }
-    val border = when {
-        !enabled -> ConsolePalette.DisabledBorder
-        secure -> ConsolePalette.SuccessBorder
-        else -> ConsolePalette.WarningBorder
-    }
-    val shape = RoundedCornerShape(50)
-    Box(
-        modifier = Modifier
-            .background(background, shape)
-            .border(1.dp, border, shape)
-            .padding(horizontal = 7.dp, vertical = 3.dp),
-    ) {
-        Text(
-            text = if (secure) ConsoleText.SECURITY_ENCRYPTED else ConsoleText.SECURITY_OPEN,
-            style = ConsoleTypography.badge,
-            color = color,
-            maxLines = 1,
-        )
     }
 }
 
@@ -217,7 +150,7 @@ private fun SignalMeter(
     val activeBars = signalBarCount(signalStrengthDbm)
     val activeColor = if (active) ConsolePalette.Accent else ConsolePalette.TextMuted
     Row(
-        modifier = Modifier.height(12.dp),
+        modifier = Modifier.height(11.dp),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -225,42 +158,10 @@ private fun SignalMeter(
             Box(
                 modifier = Modifier
                     .width(3.dp)
-                    .height((4 + barIndex * 2).dp)
-                    .clip(RoundedCornerShape(50))
+                    .height((3 + barIndex * 2).dp)
                     .background(
                         if (barIndex < activeBars) activeColor else ConsolePalette.Border,
                     ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SelectionIndicator(
-    selected: Boolean,
-    enabled: Boolean,
-) {
-    Box(
-        modifier = Modifier
-            .size(24.dp)
-            .clip(CircleShape)
-            .border(
-                width = 2.dp,
-                color = when {
-                    selected -> ConsolePalette.Accent
-                    enabled -> ConsolePalette.BorderStrong
-                    else -> ConsolePalette.DisabledBorder
-                },
-                shape = CircleShape,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(11.dp)
-                    .clip(CircleShape)
-                    .background(ConsolePalette.Accent),
             )
         }
     }
