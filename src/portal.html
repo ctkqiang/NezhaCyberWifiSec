@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0d0e">
-<meta name="description" content="NezhaCyber 无线安全操作台：本机无线网络扫描、反认证测试与设备实时日志。">
-<title>NezhaCyber · 无线安全操作台</title>
+<meta name="description" content="哪吒网络安全：本机无线网络扫描、反认证测试与设备实时日志。">
+<title>哪吒网络安全 · 无线安全操作台</title>
 <style>
 :root{--bg:#0b0d0e;--bg-2:#101315;--bg-3:#15191b;--inset:#0a0c0d;--line:#252b2e;--line-soft:#1a1f21;--line-strong:#3c4649;--line-control:#566267;--text:#e7e9e6;--muted:#a7afad;--dim:#8a9392;--accent:#d2ab63;--accent-strong:#e3bd77;--accent-ink:#171206;--accent-soft:rgba(210,171,99,.09);--danger:#dd655c;--danger-soft:rgba(221,101,92,.09);--danger-text:#efb1ab;--mono:ui-monospace,"SFMono-Regular","SF Mono",Menlo,Consolas,"Liberation Mono",monospace;--sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;--wrap:1280px}
 *,*::before,*::after{box-sizing:border-box}
@@ -298,7 +298,7 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
     <div class="brand">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" focusable="false"><circle cx="12" cy="12" r="7.25" stroke="currentColor" stroke-width="1.2"/><path d="M12 2.75v4.25M12 17v4.25M2.75 12H7M17 12h4.25" stroke="currentColor" stroke-width="1.2"/><path d="M12 8.4l3.1 3.1-3.1 4.1-3.1-4.1L12 8.4Z" fill="currentColor"/><path d="M5.5 5.5l2.55 2.55M18.5 5.5l-2.55 2.55M5.5 18.5l2.55-2.55M18.5 18.5l-2.55-2.55" stroke="currentColor" stroke-width="1" opacity=".55"/></svg></span>
       <div class="brand-text">
-        <h1 class="brand-name">NezhaCyber</h1>
+        <h1 class="brand-name">哪吒网络安全</h1>
         <p class="brand-sub">无线安全操作台</p>
       </div>
     </div>
@@ -481,7 +481,7 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
 </main>
 <footer class="wrap">
   <div class="site">
-    <p>NezhaCyber · 无线安全操作台</p>
+    <p>哪吒网络安全 · 无线安全操作台</p>
     <p>仅限书面授权的隔离实验环境</p>
   </div>
 </footer>
@@ -878,7 +878,7 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
     el.restartBtn.textContent = (busy === 'restart' || restarting) ? '复位中…' : '复位';
     el.bootBtn.disabled = !online || !st || busy !== '' || bleBusy !== '' || booted;
     el.bootBtn.textContent = busy === 'boot' ? '进入中…' : 'BOOT';
-    document.title = booted ? 'BOOT 下载模式 · NezhaCyber' : restarting ? '复位中… · NezhaCyber' : 'NezhaCyber · 无线安全操作台';
+    document.title = booted ? 'BOOT 下载模式 · 哪吒网络安全' : restarting ? '复位中… · 哪吒网络安全' : '哪吒网络安全 · 无线安全操作台';
   }
 
   function renderScan() {

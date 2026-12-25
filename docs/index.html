@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="NezhaCyberWifiSec：运行在 ESP32-S3 上的本地无线安全实验终端，包含开放热点、中文 Web 门户、Android 红队操作台与实时日志。">
-  <title>NezhaCyberWifiSec · 无线安全实验终端</title>
+  <meta name="description" content="哪吒网络安全：运行在 ESP32-S3 上的本地无线安全实验终端，包含开放热点、中文 Web 门户、Android 红队操作台与实时日志。">
+  <title>哪吒网络安全 · 无线安全实验终端</title>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
@@ -13,7 +13,7 @@
   <a class="skip-link" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="container nav">
-      <a class="brand" href="#top" aria-label="NezhaCyberWifiSec 首页">
+      <a class="brand" href="#top" aria-label="哪吒网络安全 首页">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="28" height="28" fill="none">
             <circle cx="12" cy="12" r="7.25" stroke="currentColor" stroke-width="1.2"/>
@@ -23,8 +23,8 @@
           </svg>
         </span>
         <span class="brand-copy">
-          <strong>NezhaCyber</strong>
-          <span>Wireless Security Lab</span>
+          <strong>哪吒网络安全</strong>
+          <span>无线安全实验终端</span>
         </span>
       </a>
       <nav class="nav-links" aria-label="主导航">
@@ -58,16 +58,16 @@
       <div class="hero-panel" aria-label="快速命令预览">
         <div class="panel-bar">
           <span class="panel-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="panel-title">nezha@lab</span>
-          <span class="panel-pill">LAB READY</span>
+          <span class="panel-title">哪吒@实验台</span>
+          <span class="panel-pill">实验就绪</span>
         </div>
         <div class="hero-panel-body">
           <div class="command-line"><span class="prompt">$</span> make build</div>
-          <div class="command-result"><span class="ok">✓</span> ESP32-S3 firmware · <span class="dim">build/esp32s3/</span></div>
+          <div class="command-result"><span class="ok">✓</span> ESP32-S3 固件 · <span class="dim">build/esp32s3/</span></div>
           <div class="command-line"><span class="prompt">$</span> make flash</div>
-          <div class="command-result"><span class="ok">✓</span> AP <span class="mono-strong">NezhaCyber</span> · channel 1</div>
+          <div class="command-result"><span class="ok">✓</span> AP <span class="mono-strong">NezhaCyber</span> · 信道 1</div>
           <div class="command-line"><span class="prompt">$</span> make install-android</div>
-          <div class="command-result"><span class="ok">✓</span> Android terminal installed</div>
+          <div class="command-result"><span class="ok">✓</span> Android 终端已安装</div>
           <div class="hero-readout">
             <div><span class="readout-label">API</span><span class="readout-value">http://192.168.4.1</span></div>
             <div><span class="readout-label">LOGS</span><span class="readout-value">/ws/logs</span></div>
@@ -105,7 +105,7 @@
           <div class="tab-panel" id="panel-terminal" role="tabpanel" aria-labelledby="tab-terminal" data-panel="terminal">
             <figure class="shot">
               <div class="shot-frame shot-frame-dark">
-                <img src="screenshots/terminal.png" width="1400" height="880" alt="脱敏后的 NezhaCyberWifiSec 串口终端界面，展示 make monitor 与设备事件日志">
+                <img src="screenshots/terminal.png" width="1400" height="880" alt="脱敏后的哪吒网络安全串口终端界面，展示 make monitor 与设备事件日志">
               </div>
               <figcaption>
                 <span class="caption-kicker">SERIAL / make monitor</span>
@@ -116,7 +116,7 @@
           <div class="tab-panel" id="panel-portal" role="tabpanel" aria-labelledby="tab-portal" data-panel="portal">
             <figure class="shot">
               <div class="shot-frame shot-frame-dark">
-                <img src="screenshots/portal.png" width="1440" height="1142" alt="NezhaCyber 中文 Web 门户，展示目标发现、反认证控制与实时日志，扫描数据已脱敏">
+                <img src="screenshots/portal.png" width="1440" height="1142" alt="哪吒网络安全中文 Web 门户，展示目标发现、反认证控制与实时日志，扫描数据已脱敏">
               </div>
               <figcaption>
                 <span class="caption-kicker">WEB PORTAL / 192.168.4.1</span>
@@ -127,7 +127,7 @@
           <div class="tab-panel" id="panel-android" role="tabpanel" aria-labelledby="tab-android" data-panel="android">
             <figure class="shot">
               <div class="shot-frame shot-frame-phone">
-                <img src="screenshots/android.png" width="1080" height="2400" alt="NezhaCyber Android 红队操作台，深色等宽界面，扫描与 BLE 数量已脱敏">
+                <img src="screenshots/android.png" width="1080" height="2400" alt="哪吒网络安全 Android 红队操作台，深色等宽界面，扫描与 BLE 数量已脱敏">
               </div>
               <figcaption>
                 <span class="caption-kicker">ANDROID / xin.ctkqiang.cyber.console</span>
@@ -199,7 +199,7 @@
             <span class="arch-status"><i aria-hidden="true"></i>AP READY</span>
           </div>
           <div class="arch-diagram" aria-label="设备结构示意">
-            <div class="arch-root"><span class="arch-node">ESP32-S3 N16R8</span><span class="arch-tag">NezhaCyberWifiSec</span></div>
+            <div class="arch-root"><span class="arch-node">ESP32-S3 N16R8</span><span class="arch-tag">无线安全实验终端</span></div>
             <div class="arch-branch">
               <span class="arch-key">AP</span>
               <span class="arch-value">NezhaCyber · <code>192.168.4.1</code></span>
@@ -283,7 +283,7 @@
             <path d="M12 8.4l3.1 3.1-3.1 4.1-3.1-4.1L12 8.4Z" fill="currentColor"/>
           </svg>
         </span>
-        <span>NezhaCyberWifiSec</span>
+        <span>哪吒网络安全</span>
       </div>
       <div class="footer-links">
         <a href="../README.md">README</a>

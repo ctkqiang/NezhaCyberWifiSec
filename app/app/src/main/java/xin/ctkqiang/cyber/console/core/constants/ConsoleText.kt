@@ -1,7 +1,7 @@
 package xin.ctkqiang.cyber.console.core.constants
 
 object ConsoleText {
-    const val BRAND = "NezhaCyber"
+    const val BRAND = "哪吒网络安全"
     const val CONSOLE_SUBTITLE = "无线安全红队工作台"
     const val FOOTER = "仅限已书面授权的无线安全测试环境。"
     const val BRAND_MARK = "哪"

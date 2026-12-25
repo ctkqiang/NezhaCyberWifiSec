@@ -1,8 +1,8 @@
-# NezhaCyber 无线终端
+# 哪吒网络安全
 
-NezhaCyber 无线终端是 **NezhaCyberWifiSec** 项目的原生 Android 客户端，包名（applicationId）为 `xin.ctkqiang.cyber.console`。它通过 Jetpack Compose 提供深炭黑、琥珀金与红绿状态色的红队终端操作台界面：顶部命令标签（01 概览 / 02 WLAN / 03 BLE / 04 日志）、链路遥测条、编号章节和等宽字体；连接 ESP32-S3 开放的 `NezhaCyber` 热点，自动探测 `192.168.4.1`，并完成无线网络扫描、反认证测试、BLE 连接压制、设备复位/BOOT 与实时日志查看。
+哪吒网络安全是 **NezhaCyberWifiSec** 项目的原生 Android 客户端，包名（applicationId）为 `xin.ctkqiang.cyber.console`。它通过 Jetpack Compose 提供深炭黑、琥珀金与红绿状态色的红队终端操作台界面：顶部命令标签（01 概览 / 02 WLAN / 03 BLE / 04 日志）、链路遥测条、编号章节和等宽字体；连接 ESP32-S3 开放的 `NezhaCyber` 热点，自动探测 `192.168.4.1`，并完成无线网络扫描、反认证测试、BLE 连接压制、设备复位/BOOT 与实时日志查看。
 
-<img src="../docs/screenshots/android.png" alt="NezhaCyber 无线终端（扫描与 BLE 数量已脱敏）" width="300">
+<img src="../docs/screenshots/android.png" alt="哪吒网络安全（扫描与 BLE 数量已脱敏）" width="300">
 
 > 截图已脱敏；完整界面展示见 [docs/index.html](../docs/index.html)。
 
@@ -23,7 +23,7 @@ NezhaCyber 无线终端是 **NezhaCyberWifiSec** 项目的原生 Android 客户�
 
 ## 快速开始
 
-需要 Android 10 及以上设备，并已烧录 NezhaCyberWifiSec 固件。
+需要 Android 10 及以上设备，并已烧录哪吒网络安全固件。
 
 在仓库根目录可以直接执行：
 

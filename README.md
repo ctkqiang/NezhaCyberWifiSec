@@ -1,10 +1,10 @@
-# NezhaCyberWifiSec
+# 哪吒网络安全
 
 **把一块 ESP32-S3 变成完整的无线安全实验终端。**
 
 `ESP32-S3 N16R8` · `ESP-IDF 5.5.4` · `C11` · `Jetpack Compose` · `Android 10+`
 
-NezhaCyberWifiSec 运行在 ESP32-S3 N16R8 上。设备上电后创建开放热点 `NezhaCyber`（`192.168.4.1`），并提供中文 Web 门户、串口终端与原生 Android 红队操作台。你可以扫描附近 2.4 GHz 无线网络、选择目标发起反认证测试，扫描 BLE 广播并发起连接压制，同时在电脑或手机上查看实时设备日志。
+哪吒网络安全（项目名 `NezhaCyberWifiSec`）运行在 ESP32-S3 N16R8 上。设备上电后创建开放热点 `NezhaCyber`（`192.168.4.1`），并提供中文 Web 门户、串口终端与原生 Android 红队操作台。你可以扫描附近 2.4 GHz 无线网络、选择目标发起反认证测试，扫描 BLE 广播并发起连接压制，同时在电脑或手机上查看实时设备日志。
 
 > 请在已取得书面授权、与外界隔离的实验环境中使用。
 
@@ -14,19 +14,19 @@ NezhaCyberWifiSec 运行在 ESP32-S3 N16R8 上。设备上电后创建开放热�
 
 `make monitor` 直接输出设备事件流：启动、热点、扫描、信道切换、反认证、BLE 与日志客户端接入。不用打开浏览器，也能在实验台前确认设备当前状态。
 
-![NezhaCyberWifiSec 串口终端界面（日志已脱敏）](docs/screenshots/terminal.png)
+![哪吒网络安全串口终端界面（日志已脱敏）](docs/screenshots/terminal.png)
 
 ### Web 门户
 
 浏览器访问 `http://192.168.4.1/`。目标发现、反认证控制、BLE 连接压制与实时日志集中在同一个中文控制台中，适合在电脑上操作和观察完整实验过程。
 
-![NezhaCyber 中文 Web 门户（扫描结果已脱敏）](docs/screenshots/portal.png)
+![哪吒网络安全中文 Web 门户（扫描结果已脱敏）](docs/screenshots/portal.png)
 
 ### Android 终端
 
 原生 Jetpack Compose 客户端采用深炭黑、琥珀金与红绿状态色的红队操作台风格：顶部命令标签、链路遥测条、编号章节和等宽字体，覆盖完整的 WLAN、BLE、日志与设备控制流程。
 
-<img src="docs/screenshots/android.png" alt="NezhaCyber 无线终端 Android 客户端（扫描与 BLE 数量已脱敏）" width="340">
+<img src="docs/screenshots/android.png" alt="哪吒网络安全 Android 客户端（扫描与 BLE 数量已脱敏）" width="340">
 
 > 截图中的 SSID、BSSID、BLE 地址、MAC 地址与扫描结果均已脱敏。完整展示页：[docs/index.html](docs/index.html)。
 
