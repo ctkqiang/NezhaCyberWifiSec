@@ -185,21 +185,6 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function formatDate(value) {
-  if (!value) {
-    return "";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  return new Intl.DateTimeFormat("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
-
 function parseDigest(value) {
   if (typeof value !== "string") {
     return null;
@@ -449,8 +434,7 @@ async function fetchGitLabReleases() {
 }
 
 function releaseDisplayLabel(release) {
-  const date = formatDate(release.publishedAt);
-  return date ? `${release.tag} · ${date}` : release.tag;
+  return release.tag;
 }
 
 function setReleaseLink(url, label) {

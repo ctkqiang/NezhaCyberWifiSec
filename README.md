@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://github.com/ctkqiang/NezhaCyberWifiSec"><img src="https://img.shields.io/badge/GitHub-NezhaCyberWifiSec-181717?logo=github&logoColor=white" alt="GitHub"></a>
   <a href="docs/index.html"><img src="https://img.shields.io/badge/docs-interface%20showcase-d6b16c" alt="docs"></a>
+  <a href="https://www.ctkqiang.xin/NezhaCyberWifiSec/install.html"><img src="https://img.shields.io/badge/install-USB%20Web%20Flasher-d6b16c" alt="USB Web Flasher"></a>
   <img src="https://img.shields.io/badge/ESP--IDF-5.5.4-2f6f5e" alt="ESP-IDF">
   <img src="https://img.shields.io/badge/tests-1053%20passed-brightgreen" alt="tests">
 </p>
@@ -25,6 +26,28 @@
 - **本地优先**：设备本身提供全部控制接口与中文界面；串口、浏览器和 Android 终端都是第一等入口。
 
 > ⚠️ 仅可用于已取得**书面授权**、与外界隔离的实验环境。扫描、反认证与 BLE 连接压制会发出真实无线流量；使用前请确认授权范围与目标。
+
+---
+
+## 在线安装固件
+
+<p align="center">
+  <a href="https://www.ctkqiang.xin/NezhaCyberWifiSec/install.html"><img src="docs/screenshots/installer.png" alt="哪吒网络安全 USB 串口网页刷写器：选择 v1.0.0，下载并校验完整固件，终端实时显示刷写日志" width="880"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.ctkqiang.xin/NezhaCyberWifiSec/install.html"><strong>打开 USB 串口网页刷写器 →</strong></a><br/>
+  <sub>不用编译，在 Chrome / Edge 中选择 GitHub Release 或 GitLab Release 版本，下载并校验固件，连接 USB 串口即可刷写 ESP 芯片；页面终端会实时显示握手与写入过程。</sub>
+</p>
+
+打开 **[在线刷写器](https://www.ctkqiang.xin/NezhaCyberWifiSec/install.html)**，按页面步骤操作：
+
+1. 选择 **GitHub Release** 或 **GitLab Release**，挑选要安装的版本。
+2. 点击 **下载并校验固件**，自动核对 SHA-256。
+3. 点击 **连接 ESP 芯片**，选择 ESP32-S3 对应的 USB 串口。
+4. 点击 **写入固件**，在网页终端中查看刷写进度与重启日志。
+
+当前 Release 固件目标为 **ESP32-S3 N16R8**；ESP8266 等其他 ESP 芯片请使用适配的本地 full-flash 镜像。
 
 ---
 
@@ -63,6 +86,8 @@
 ---
 
 ## 快速开始
+
+> **网页安装：** 不想在本机编译？直接打开 [在线 USB 串口刷写器](https://www.ctkqiang.xin/NezhaCyberWifiSec/install.html)，选择版本后通过 USB 串口安装固件。
 
 ### 烧录固件
 
