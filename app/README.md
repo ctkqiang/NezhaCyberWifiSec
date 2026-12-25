@@ -7,8 +7,10 @@ NezhaCyber 无线终端是 **NezhaCyberWifiSec** 项目的原生 Android 客户�
 ## 功能
 
 - 自动探测设备链路；首次接入通过 Android 系统的无线接入提示连接 `NezhaCyber`，不需要输入 IP。
+- 若手机已经连接 `NezhaCyber`，应用会直接绑定并复用该网络，不再重复弹出系统选择器。
 - 显示设备状态、网络名称、设备地址、当前信道、原始反认证与主动发送能力。
 - 扫描附近接入点，并显示网络名称、接入点地址、信道、信号强度与加密状态。
+- 连接设备后自动开始扫描附近接入点，无需再手动点击扫描。
 - 选择目标接入点；可选填终端地址，留空即广播至全部终端。
 - 5、15、30、60 秒反认证，支持开始/停止、倒计时、已发送/失败帧数与上次结果。
 - 一键热重启：中文确认后请求设备复位，并自动重新探测和恢复接入。
@@ -50,6 +52,8 @@ Android 系统会为 `NezhaCyber` 显示标准接入确认窗口；在目标信�
 应用使用 Android 10 起提供的 `ConnectivityManager.requestNetwork()` 与 `WifiNetworkSpecifier`，仅匹配 Wi-Fi 传输与网络名 `NezhaCyber`，并移除 `NET_CAPABILITY_INTERNET` 能力，以便系统允许无互联网的本地热点。系统确认后，应用通过 `bindProcessToNetwork()` 绑定该网络，所有请求自动发往固定的 `http://192.168.4.1`。
 
 Android 13 及以上系统在选择无线网络时仍需要精确位置权限，因此应用会同时申请 `NEARBY_WIFI_DEVICES` 与 `ACCESS_FINE_LOCATION`；请保持系统定位服务开启。
+
+若 `NezhaCyber` 已经在系统无线网络中连接，应用会直接绑定并复用该网络，不发起新的系统无线选择请求；只有在未连接时才会请求系统确认。
 
 启动顺序：
 

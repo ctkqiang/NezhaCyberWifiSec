@@ -51,6 +51,7 @@ object ConsoleText {
     const val RESTART_WAITING_FOR_NETWORK = "等待设备恢复；系统弹出无线网络确认时请选择允许。"
     const val RECOVERY_EXHAUSTED_NOTE = "多次自动重连未成功。请确认设备在线后手动重试。"
     const val UNAVAILABLE_NOTE = "未能接入 NezhaCyber。请确认设备已上电，并允许系统无线网络接入请求后重试。"
+    const val DEVICE_NOT_RESPONDING_NOTE = "已接入 NezhaCyber，但设备未响应。请确认固件已更新后点击“重新接入”。"
     const val CONNECTION_TIMEOUT_NOTE = "等待系统确认超时。请确认无线网络已开启后重新接入。"
     const val LINK_READY_NEW = "设备链路已建立。"
     const val LINK_READY_REUSED = "已复用当前无线链路。"

@@ -564,6 +564,10 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 },
             )
         }
+        if (wirelessLinkManager.bindExistingDeviceNetwork()) {
+            scheduleConnectionRequestTimeout()
+            return
+        }
         wirelessLinkManager.requestDeviceNetwork()
         scheduleConnectionRequestTimeout()
     }
@@ -594,7 +598,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
             if (verifyDeviceConnection()) {
                 becomeOnline(reused = false, recovered = hasEverBeenOnline)
             } else {
-                startRecovery()
+                moveToUnavailable(ConsoleText.DEVICE_NOT_RESPONDING_NOTE)
             }
         }
     }
@@ -668,7 +672,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         startPolling()
         repository.startLogStream()
         if (!_screenState.value.scanInProgress) {
-            refreshAccessPoints(afterScan = false)
+            scanAccessPoints()
         }
     }
 
