@@ -17,6 +17,7 @@ set(NEZHA_IDF_SOURCES
     "../platform/esp32s3_portal.c"
     "../platform/esp32s3_log_stream.c"
     "../platform/esp32s3_network_log.c"
+    "../platform/esp32s3_bluetooth_log.c"
 )
 
 if(NEZHA_ESP32S3_RAW_DEAUTH_BACKEND)
@@ -38,6 +39,7 @@ idf_component_register(
         esp_driver_uart
         esp_driver_rmt
         esp_http_server
+        bt
 )
 
 if(NEZHA_ENABLE_LAB)
