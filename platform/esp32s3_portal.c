@@ -10,11 +10,15 @@
 #include "led.h"
 #include "nz_80211.h"
 #include "nz_portal.h"
+#include "soc/rtc_cntl_reg.h"
+#include "soc/soc.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
 #define NZ_PORTAL_RESPONSE_SIZE 8192u
+#define NZ_PORTAL_BLUETOOTH_RESPONSE_SIZE 12288u
 #define NZ_PORTAL_QUERY_SIZE 256u
 #define NZ_PORTAL_REPLY_DELAY_MILLISECONDS 200u
 
@@ -26,6 +30,7 @@ static nz_portal_t s_portal;
 static SemaphoreHandle_t s_portal_mutex;
 static httpd_handle_t s_portal_http_server;
 static char s_portal_response[NZ_PORTAL_RESPONSE_SIZE];
+static char s_bluetooth_response[NZ_PORTAL_BLUETOOTH_RESPONSE_SIZE];
 static wifi_ap_record_t s_portal_scan_records[NZ_PORTAL_MAX_ACCESS_POINTS];
 static uint16_t s_portal_sequence_number;
 static uint32_t s_scan_not_before_milliseconds;
@@ -33,6 +38,8 @@ static bool s_portal_error;
 static nz_led_mode_t s_portal_led_mode = NZ_LED_MODE_OFF;
 static bool s_restart_requested;
 static uint32_t s_restart_not_before_milliseconds;
+static bool s_boot_requested;
+static uint32_t s_boot_not_before_milliseconds;
 
 static uint32_t nz_portal_current_time_milliseconds(void) {
     return (uint32_t) (esp_timer_get_time() / 1000);
@@ -129,6 +136,29 @@ static bool nz_portal_parse_unsigned(const char *text,
     }
     *output = value;
     return true;
+}
+
+static size_t nz_portal_bluetooth_append(char *output,
+                                         size_t capacity,
+                                         size_t used,
+                                         const char *format,
+                                         ...) {
+    va_list arguments;
+    int written;
+
+    if (output == NULL || capacity == 0u || used >= capacity) {
+        return used;
+    }
+    va_start(arguments, format);
+    written = vsnprintf(output + used, capacity - used, format, arguments);
+    va_end(arguments);
+    if (written < 0) {
+        return used;
+    }
+    if ((size_t) written >= capacity - used) {
+        return capacity - 1u;
+    }
+    return used + (size_t) written;
 }
 
 static esp_err_t nz_portal_send_json(httpd_req_t *request) {
@@ -307,6 +337,131 @@ static esp_err_t nz_portal_handle_restart(httpd_req_t *request) {
 
     ESP_LOGI(TAG, "收到热重启请求");
     return nz_portal_send_result(request, true, "设备即将热重启");
+}
+
+static esp_err_t nz_portal_handle_boot(httpd_req_t *request) {
+    uint32_t current_time_milliseconds = nz_portal_current_time_milliseconds();
+
+    nz_portal_lock();
+    s_boot_requested = true;
+    s_boot_not_before_milliseconds = current_time_milliseconds + NZ_PORTAL_REPLY_DELAY_MILLISECONDS;
+    nz_portal_set_message(&s_portal, "设备即将重启并进入 BOOT 下载模式…");
+    nz_portal_unlock();
+
+    ESP_LOGI(TAG, "收到 BOOT 下载模式请求");
+    return nz_portal_send_result(request, true, "设备即将重启并进入 BOOT 下载模式");
+}
+
+static esp_err_t nz_portal_handle_bluetooth(httpd_req_t *request) {
+    nz_bluetooth_log_device_snapshot_t devices[NZ_BLUETOOTH_LOG_SNAPSHOT_DEVICE_LIMIT];
+    nz_bluetooth_log_attack_snapshot_t attack;
+    char escaped_target_name[NZ_BLUETOOTH_LOG_NAME_SIZE * 6u + 1u];
+    char escaped_target_address[NZ_BLUETOOTH_LOG_ADDRESS_TEXT_SIZE];
+    size_t device_count;
+    size_t used = 0;
+    const size_t capacity = sizeof(s_bluetooth_response);
+
+    device_count =
+        nz_esp32s3_bluetooth_log_device_snapshot(devices, NZ_BLUETOOTH_LOG_SNAPSHOT_DEVICE_LIMIT);
+    nz_esp32s3_bluetooth_log_attack_snapshot(&attack);
+    nz_portal_json_escape(escaped_target_name, sizeof(escaped_target_name), attack.target_name);
+    nz_portal_json_escape(escaped_target_address,
+                          sizeof(escaped_target_address),
+                          attack.target_address);
+    used = nz_portal_bluetooth_append(
+        s_bluetooth_response,
+        capacity,
+        used,
+        "{\"ok\":true,\"active\":%s,\"target_address\":\"%s\",\"target_name\":\"%s\","
+        "\"target_address_type\":%u,\"seconds_left\":%u,\"attempts\":%u,"
+        "\"connections\":%u,\"devices\":[",
+        attack.active ? "true" : "false",
+        escaped_target_address,
+        escaped_target_name,
+        (unsigned) attack.target_address_type,
+        (unsigned) attack.seconds_left,
+        (unsigned) attack.attempts,
+        (unsigned) attack.connections);
+    for (size_t index = 0; index < device_count; ++index) {
+        char escaped_name[NZ_BLUETOOTH_LOG_NAME_SIZE * 6u + 1u];
+
+        nz_portal_json_escape(escaped_name, sizeof(escaped_name), devices[index].name);
+        used = nz_portal_bluetooth_append(
+            s_bluetooth_response,
+            capacity,
+            used,
+            "%s{\"address\":\"%s\",\"address_type\":%u,\"name\":\"%s\",\"rssi\":%d}",
+            index == 0u ? "" : ",",
+            devices[index].address,
+            (unsigned) devices[index].address_type,
+            escaped_name,
+            (int) devices[index].rssi);
+    }
+    used = nz_portal_bluetooth_append(s_bluetooth_response, capacity, used, "]}");
+    if (used >= capacity - 1u) {
+        return nz_portal_send_result(request, false, "蓝牙设备列表过长，无法返回");
+    }
+    (void) httpd_resp_set_type(request, "application/json; charset=utf-8");
+    (void) httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    return httpd_resp_send(request, s_bluetooth_response, HTTPD_RESP_USE_STRLEN);
+}
+
+static esp_err_t nz_portal_handle_bluetooth_start(httpd_req_t *request) {
+    char query[NZ_PORTAL_QUERY_SIZE];
+    char address[NZ_BLUETOOTH_LOG_ADDRESS_TEXT_SIZE];
+    char value[16];
+    unsigned long address_type = 0;
+    unsigned long seconds = 15;
+    nz_result_t result;
+    const char *message;
+
+    if (!nz_portal_load_query(request, query, sizeof(query))) {
+        return nz_portal_send_result(request, false, "请求参数过长");
+    }
+    if (!nz_portal_query_value(query, "address", address, sizeof(address))) {
+        return nz_portal_send_result(request, false, "缺少蓝牙目标地址");
+    }
+    if (!nz_portal_query_value(query, "type", value, sizeof(value)) ||
+        !nz_portal_parse_unsigned(value, 3, &address_type)) {
+        return nz_portal_send_result(request, false, "缺少有效的蓝牙地址类型");
+    }
+    if (nz_portal_query_value(query, "seconds", value, sizeof(value)) &&
+        (!nz_portal_parse_unsigned(value, 60, &seconds) || seconds < 5u)) {
+        return nz_portal_send_result(request, false, "持续时间必须在 5 到 60 秒之间");
+    }
+    result =
+        nz_esp32s3_bluetooth_log_start_attack(address, (unsigned) address_type, (unsigned) seconds);
+    switch (result) {
+        case NZ_OK:
+            message = "BLE 连接压制已开始";
+            break;
+        case NZ_ERR_NOT_FOUND:
+            message = "目标已不在蓝牙列表中，请刷新后重试";
+            break;
+        case NZ_ERR_INVALID_MAC_ADDRESS:
+            message = "蓝牙地址格式无效";
+            break;
+        case NZ_ERR_INVALID_ARG:
+            message = "蓝牙参数无效或目标不支持连接";
+            break;
+        case NZ_ERR_STATE:
+            message = "蓝牙尚未就绪、正在攻击或当前无法开始";
+            break;
+        case NZ_ERR_BACKEND:
+            message = "蓝牙连接任务不可用";
+            break;
+        default:
+            message = "无法开始 BLE 连接压制";
+            break;
+    }
+    return nz_portal_send_result(request, result == NZ_OK, message);
+}
+
+static esp_err_t nz_portal_handle_bluetooth_stop(httpd_req_t *request) {
+    if (nz_esp32s3_bluetooth_log_stop_attack()) {
+        return nz_portal_send_result(request, true, "正在停止 BLE 连接压制");
+    }
+    return nz_portal_send_result(request, false, "当前没有进行中的 BLE 连接压制");
 }
 
 static esp_err_t nz_portal_handle_log_socket(httpd_req_t *request) {
@@ -561,6 +716,9 @@ static void nz_portal_update_led(void) {
         mode = NZ_LED_MODE_ATTACK;
     }
     nz_portal_unlock();
+    if (mode == NZ_LED_MODE_IDLE && nz_esp32s3_bluetooth_log_attack_is_active()) {
+        mode = NZ_LED_MODE_ATTACK;
+    }
 
     if (mode != s_portal_led_mode) {
         s_portal_led_mode = mode;
@@ -571,6 +729,7 @@ static void nz_portal_update_led(void) {
 void nz_esp32s3_portal_poll(void) {
     uint32_t current_time_milliseconds;
     bool should_restart = false;
+    bool should_boot = false;
     bool should_scan = false;
     bool should_stop_attack = false;
     bool attack_due = false;
@@ -586,6 +745,10 @@ void nz_esp32s3_portal_poll(void) {
     if (s_restart_requested &&
         (int32_t) (current_time_milliseconds - s_restart_not_before_milliseconds) >= 0) {
         should_restart = true;
+    }
+    if (s_boot_requested &&
+        (int32_t) (current_time_milliseconds - s_boot_not_before_milliseconds) >= 0) {
+        should_boot = true;
     }
     if (s_portal.scan_requested && !s_portal.attack.active &&
         (int32_t) (current_time_milliseconds - s_scan_not_before_milliseconds) >= 0) {
@@ -610,6 +773,13 @@ void nz_esp32s3_portal_poll(void) {
 
     if (should_restart) {
         ESP_LOGW(TAG, "正在执行热重启");
+        esp_restart();
+        return;
+    }
+
+    if (should_boot) {
+        ESP_LOGW(TAG, "正在进入 BOOT 下载模式");
+        REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
         esp_restart();
         return;
     }
@@ -722,6 +892,30 @@ static const httpd_uri_t s_portal_routes[] = {
         .user_ctx = NULL,
     },
     {
+        .uri = "/api/boot",
+        .method = HTTP_POST,
+        .handler = nz_portal_handle_boot,
+        .user_ctx = NULL,
+    },
+    {
+        .uri = "/api/ble",
+        .method = HTTP_GET,
+        .handler = nz_portal_handle_bluetooth,
+        .user_ctx = NULL,
+    },
+    {
+        .uri = "/api/ble/start",
+        .method = HTTP_GET,
+        .handler = nz_portal_handle_bluetooth_start,
+        .user_ctx = NULL,
+    },
+    {
+        .uri = "/api/ble/stop",
+        .method = HTTP_GET,
+        .handler = nz_portal_handle_bluetooth_stop,
+        .user_ctx = NULL,
+    },
+    {
         .uri = "/ws/logs",
         .method = HTTP_GET,
         .handler = nz_portal_handle_log_socket,
@@ -747,11 +941,13 @@ nz_result_t nz_esp32s3_portal_init(void) {
     s_portal_error = false;
     s_restart_requested = false;
     s_restart_not_before_milliseconds = 0;
+    s_boot_requested = false;
+    s_boot_not_before_milliseconds = 0;
     s_portal_led_mode = NZ_LED_MODE_OFF;
 
     http_configuration.stack_size = 8192;
     http_configuration.lru_purge_enable = true;
-    http_configuration.max_uri_handlers = 10;
+    http_configuration.max_uri_handlers = 16;
     http_configuration.server_port = NZ_PORTAL_HTTP_PORT;
     if (httpd_start(&s_portal_http_server, &http_configuration) != ESP_OK) {
         return NZ_ERR_BACKEND;

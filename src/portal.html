@@ -46,6 +46,8 @@ svg{display:block;flex:none}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .btn-restart{height:32px;padding:0 11px;font-size:11.5px;color:#e8b4ae;border-color:rgba(221,101,92,.34);background:transparent}
 .btn-restart:hover:not(:disabled){background:var(--danger-soft);border-color:var(--danger);color:#f6c3be}
+.btn-boot{height:32px;padding:0 11px;font-size:11.5px;color:var(--accent-strong);border-color:rgba(210,171,99,.42);background:transparent}
+.btn-boot:hover:not(:disabled){background:var(--accent-soft);border-color:var(--accent);color:#f0d196}
 .btn-scan{height:33px;padding:0 12px;font-size:12px;color:var(--accent-strong);border-color:rgba(210,171,99,.42);background:var(--accent-soft)}
 .btn-scan:hover:not(:disabled){background:rgba(210,171,99,.16);border-color:var(--accent);color:#f0d196}
 .btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:650}
@@ -79,8 +81,9 @@ svg{display:block;flex:none}
 .msg[data-tone=warn]{color:#e2cc9f}
 .msg[data-tone=err]{border-left-color:var(--danger);color:#f2b3ac}
 .msg[data-tone=err]::before{background:var(--danger)}
-.work{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,.9fr);grid-template-areas:"scan control" "log control";gap:14px;align-items:start;margin-top:14px}
+.work{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,.9fr);grid-template-areas:"scan control" "ble control" "log control";gap:14px;align-items:start;margin-top:14px}
 .scan{grid-area:scan}
+.blepanel{grid-area:ble;min-width:0}
 .control{grid-area:control;min-width:0}
 .logpanel{grid-area:log;min-width:0}
 @media (min-width:981px) and (min-height:900px){.control{position:sticky;top:14px}}
@@ -155,6 +158,11 @@ h2{font-size:17px;font-weight:600;line-height:1.25;letter-spacing:.01em;color:va
 #station:focus-visible{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
 #station[aria-invalid=true]{border-color:var(--danger)}
 #station[aria-invalid=true]:focus-visible{outline-color:var(--danger)}
+#bleDevice{display:block;width:100%;height:40px;padding:0 30px 0 10px;border:1px solid var(--line-control);border-radius:2px;background:var(--inset);color:var(--text);font:12px/1.4 var(--mono);letter-spacing:.01em;outline:none;transition:border-color .14s}
+#bleDevice:hover{border-color:#647175}
+#bleDevice:focus-visible{border-color:var(--accent);outline:2px solid var(--accent);outline-offset:1px}
+#bleDevice:disabled{opacity:.55;cursor:not-allowed}
+.ble-note{margin:10px 0 0;font-size:11px;line-height:1.65;color:var(--dim)}
 .help,.err{margin:6px 0 0;font-size:11px;line-height:1.6}
 .help{color:var(--dim)}
 .err{color:var(--danger-text)}
@@ -230,7 +238,7 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
 @keyframes blink{0%,55%{opacity:1}56%,100%{opacity:.25}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (max-width:980px){
-.work{grid-template-columns:minmax(0,1fr);grid-template-areas:"scan" "control" "log"}
+.work{grid-template-columns:minmax(0,1fr);grid-template-areas:"scan" "control" "ble" "log"}
 .control{position:static}
 }
 @media (max-width:820px){
@@ -303,7 +311,8 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
         <span class="status-k">管理链路</span>
         <span class="status-v"><i class="dot" aria-hidden="true"></i><span id="linkText">链路检测中</span></span>
       </div>
-      <button id="restartBtn" class="btn btn-restart" type="button" title="调试：立即热重启 ESP32-S3，正在进行的扫描或反认证会中断" disabled>热重启</button>
+      <button id="restartBtn" class="btn btn-restart" type="button" title="复位：重启 ESP32-S3，正在进行的扫描、反认证或 BLE 压制会中断" disabled>复位</button>
+      <button id="bootBtn" class="btn btn-boot" type="button" title="进入 BOOT 下载模式：设备会从 USB 重新枚举为下载端口，Wi-Fi 断开" disabled>BOOT</button>
     </div>
   </div>
 </header>
@@ -392,10 +401,63 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
         <p id="liveMeta" class="live-meta"></p>
       </div>
     </section>
+    <section class="panel blepanel" aria-labelledby="bleTitle">
+      <div class="phead">
+        <div class="ptitle">
+          <span class="pkicker"><span class="pnum">03</span>蓝牙测试</span>
+          <h2 id="bleTitle">蓝牙连接压制</h2>
+        </div>
+        <span id="bleBadge" class="badge" data-state="idle">待命</span>
+      </div>
+      <div id="bleTarget" class="target" data-empty="true">
+        <div id="bleTargetEmpty" class="t-empty">
+          <span class="t-label">已选设备</span>
+          <b>尚未选择蓝牙设备</b>
+          <span>从下方“可连接蓝牙设备”列表中选择一台。</span>
+        </div>
+        <div id="bleTargetFilled" hidden>
+          <span class="t-label">已选设备</span>
+          <b id="bleTargetName" class="t-ssid"></b>
+          <dl class="t-meta">
+            <div><dt>蓝牙地址</dt><dd id="bleTargetAddress" class="mono"></dd></div>
+            <div><dt>地址类型</dt><dd id="bleTargetType">—</dd></div>
+            <div><dt>信号强度</dt><dd id="bleTargetRssi">—</dd></div>
+          </dl>
+        </div>
+      </div>
+      <label class="lbl" for="bleDevice">可连接蓝牙设备 <span class="opt" id="bleCount">— 个</span></label>
+      <select id="bleDevice" aria-describedby="bleDeviceHint" disabled>
+        <option value="">正在读取蓝牙列表…</option>
+      </select>
+      <p id="bleDeviceHint" class="help">按信号强度显示前 24 个；只有可连接的 BLE 广播设备会出现在此列表。压制期间暂停蓝牙扫描，结束后自动恢复。</p>
+      <fieldset>
+        <legend>持续时间</legend>
+        <div class="seg">
+          <label><input type="radio" name="bleSeconds" value="5"><span>5 秒</span></label>
+          <label><input type="radio" name="bleSeconds" value="15" checked><span>15 秒</span></label>
+          <label><input type="radio" name="bleSeconds" value="30"><span>30 秒</span></label>
+          <label><input type="radio" name="bleSeconds" value="60"><span>60 秒</span></label>
+        </div>
+      </fieldset>
+      <div class="actions">
+        <button id="bleStartBtn" class="btn btn-primary" type="button" disabled aria-describedby="bleHint">开始连接压制</button>
+        <button id="bleStopBtn" class="btn btn-stop" type="button" disabled>停止</button>
+      </div>
+      <p id="bleHint" class="hint" data-tone="wait" role="status" aria-live="polite">正在读取蓝牙列表…</p>
+      <div id="bleLive" class="live" role="group" aria-label="BLE 连接压制运行状态" hidden>
+        <div class="live-head"><span class="live-badge">进行中</span><span>BLE 连接压制状态</span></div>
+        <div class="live-main">
+          <div class="cd"><small>剩余</small><b id="bleCountdown">0</b><span>秒</span></div>
+          <div class="stats"><div><small>尝试连接</small><b id="bleAttempts">0</b></div><div><small>成功连接</small><b id="bleConnections">0</b></div></div>
+        </div>
+        <p id="bleLiveMeta" class="live-meta"></p>
+      </div>
+      <p class="ble-note">说明：BLE 没有 Wi-Fi 式可伪造的断开帧；此功能会对所选外设反复发起连接并立即断开，用于测试设备的连接抗压能力。</p>
+    </section>
     <section class="panel logpanel" aria-labelledby="logTitle">
       <div class="phead log-head">
         <div class="ptitle">
-          <span class="pkicker"><span class="pnum">03</span>设备日志</span>
+          <span class="pkicker"><span class="pnum">04</span>设备日志</span>
           <h2 id="logTitle">实时日志</h2>
         </div>
         <div class="log-ctrls">
@@ -449,6 +511,7 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
   const $ = (id) => document.getElementById(id);
   const el = {
     mode: $('mode'), modeText: $('modeText'), link: $('link'), linkText: $('linkText'), restartBtn: $('restartBtn'),
+    bootBtn: $('bootBtn'),
     apSsid: $('apSsid'), apIp: $('apIp'), apChannel: $('apChannel'),
     capRaw: $('capRaw'), capRawText: $('capRawText'), capTx: $('capTx'), capTxText: $('capTxText'),
     offline: $('offline'), msg: $('msg'),
@@ -460,6 +523,13 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
     station: $('station'), macErr: $('macErr'), startBtn: $('startBtn'), stopBtn: $('stopBtn'), hint: $('hint'),
     live: $('live'), countdown: $('countdown'), sent: $('sent'), failed: $('failed'), liveMeta: $('liveMeta'),
     tpl: $('apTpl'),
+    bleBadge: $('bleBadge'), bleTarget: $('bleTarget'), bleTargetEmpty: $('bleTargetEmpty'),
+    bleTargetFilled: $('bleTargetFilled'), bleTargetName: $('bleTargetName'),
+    bleTargetAddress: $('bleTargetAddress'), bleTargetType: $('bleTargetType'),
+    bleTargetRssi: $('bleTargetRssi'), bleDevice: $('bleDevice'), bleCount: $('bleCount'),
+    bleStartBtn: $('bleStartBtn'), bleStopBtn: $('bleStopBtn'), bleHint: $('bleHint'),
+    bleLive: $('bleLive'), bleCountdown: $('bleCountdown'), bleAttempts: $('bleAttempts'),
+    bleConnections: $('bleConnections'), bleLiveMeta: $('bleLiveMeta'),
     logConn: $('logConn'), logConnText: $('logConnText'), logRetry: $('logRetry'), logCount: $('logCount'),
     logView: $('logView'), logEmpty: $('logEmpty'), logLines: $('logLines'),
     logPause: $('logPause'), logClear: $('logClear'), logFollow: $('logFollow')
@@ -483,6 +553,15 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
   let watching = false;
   let restarting = false;
   let restartingUntil = 0;
+  let booted = false;
+
+  let ble = null;
+  let bleSel = null;
+  let bleBusy = '';
+  let bleLoaded = false;
+  let bleError = null;
+  let bleListSig = '';
+  let bleRefreshInFlight = false;
 
   let logSocket = null;
   let logRetryTimer = 0;
@@ -528,8 +607,12 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
     return !!(st && st.attack_active);
   }
 
+  function isBleAttacking() {
+    return !!(ble && ble.attack && ble.attack.active);
+  }
+
   function selectionLocked() {
-    return isScanning() || isAttacking() || busy !== '';
+    return isScanning() || isAttacking() || isBleAttacking() || busy !== '' || bleBusy !== '';
   }
 
   async function call(path, timeout) {
@@ -552,6 +635,7 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
   }
 
   function needsWatch() {
+    if (booted) return false;
     if (restarting) return true;
     if (!online || !st || wantScan || apsDirty) return true;
     if (st.scanning || st.attack_active) return true;
@@ -582,7 +666,7 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
     if (restarting && Date.now() < restartingUntil) { render(); return false; }
     const s = r.data;
     const prev = st;
-    if (!online) { online = true; restarting = false; say('info', '连接已恢复，正在同步状态。'); nudgeLogs(); }
+    if (!online) { online = true; restarting = false; booted = false; say('info', '连接已恢复，正在同步状态。'); nudgeLogs(); }
     st = s;
     if (s.scanning) {
       scanned = true;
@@ -724,6 +808,8 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
     if (!st) return ['wait', '正在读取设备状态…'];
     if (isScanning()) return ['wait', '扫描进行中，请等待扫描结果。'];
     if (isAttacking()) return ['wait', '反认证正在进行中。'];
+    if (isBleAttacking()) return ['wait', 'BLE 连接压制进行中，完成后再开始。'];
+    if (bleBusy) return ['wait', '正在处理 BLE 请求，请稍候。'];
     if (busy === 'start') return ['wait', '正在启动反认证…'];
     if (busy === 'stop') return ['wait', '正在停止反认证…'];
     if (busy) return ['wait', '正在处理上一条请求…'];
@@ -762,10 +848,14 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
 
     let ms = 'idle';
     let mt = '空闲';
-    if (!online) { ms = 'offline'; mt = restarting ? '热重启中…' : '重连中…'; }
+    if (booted) { ms = 'offline'; mt = 'BOOT 模式'; }
+    else if (!online) { ms = 'offline'; mt = restarting ? '复位中…' : '重连中…'; }
     else if (!st) { ms = 'boot'; mt = '正在连接…'; }
     else if (isScanning()) { ms = 'scan'; mt = '扫描中'; }
     else if (isAttacking()) { ms = 'attack'; mt = '反认证中'; }
+    else if (isBleAttacking()) { ms = 'attack'; mt = 'BLE 压制中'; }
+    else if (bleBusy === 'start') { ms = 'attack'; mt = 'BLE 启动中…'; }
+    else if (bleBusy === 'stop') { ms = 'attack'; mt = 'BLE 停止中…'; }
     else if (busy === 'start') { ms = 'attack'; mt = '启动中…'; }
     else if (busy === 'stop') { ms = 'attack'; mt = '停止中…'; }
     else if (busy === 'restart') { ms = 'boot'; mt = '重启中…'; }
@@ -774,21 +864,26 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
 
     let ls = 'off';
     let lt = '链路中断';
-    if (online) {
+    if (booted) {
+      ls = 'off';
+      lt = '已断开';
+    } else if (online) {
       ls = st ? 'on' : 'boot';
       lt = st ? '链路正常' : '链路检测中';
     }
     el.link.dataset.state = ls;
     el.linkText.textContent = lt;
     el.offline.hidden = online;
-    el.restartBtn.disabled = !online || !st || busy !== '';
-    el.restartBtn.textContent = (busy === 'restart' || restarting) ? '重启中…' : '热重启';
-    document.title = restarting ? '热重启中… · NezhaCyber' : 'NezhaCyber · 无线安全操作台';
+    el.restartBtn.disabled = !online || !st || busy !== '' || bleBusy !== '' || booted;
+    el.restartBtn.textContent = (busy === 'restart' || restarting) ? '复位中…' : '复位';
+    el.bootBtn.disabled = !online || !st || busy !== '' || bleBusy !== '' || booted;
+    el.bootBtn.textContent = busy === 'boot' ? '进入中…' : 'BOOT';
+    document.title = booted ? 'BOOT 下载模式 · NezhaCyber' : restarting ? '复位中… · NezhaCyber' : 'NezhaCyber · 无线安全操作台';
   }
 
   function renderScan() {
     const scanning = isScanning();
-    el.scanBtn.disabled = !online || !st || scanning || isAttacking() || busy !== '';
+    el.scanBtn.disabled = !online || !st || scanning || isAttacking() || isBleAttacking() || bleBusy !== '' || busy !== '';
     el.scanBtn.textContent = scanning ? '扫描中…' : '扫描附近网络';
     el.scanState.hidden = !scanning;
     el.apCount.textContent = (apsLoaded ? aps.length : '—') + ' 个网络';
@@ -891,12 +986,222 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
     el.liveMeta.textContent = '目标：' + (st.attack_ssid || (sel && sel.ssid) || '（隐藏网络）') + '（' + (st.attack_bssid || (sel && sel.bssid) || '—') + '） · 终端：' + (bcast ? '广播全部终端（' + BCAST + '）' : (station || '—'));
   }
 
+  const BLE_ADDR_TYPES = ['公共', '随机', '公共身份', '随机身份'];
+
+  function bleTypeName(type) {
+    return BLE_ADDR_TYPES[Number(type)] || '未知';
+  }
+
+  function bleKey(device) {
+    return String(device.address || '').toLowerCase() + '|' + int(device.addressType);
+  }
+
+  function bleOptionText(device) {
+    return (device.name || '（未广播）') + ' · ' + device.address + ' · ' + bleTypeName(device.addressType);
+  }
+
+  function readBleSeconds() {
+    const checked = document.querySelector('input[name="bleSeconds"]:checked');
+    const n = checked ? Number(checked.value) : 15;
+    return [5, 15, 30, 60].indexOf(n) >= 0 ? n : 15;
+  }
+
+  function bleStartBlock() {
+    if (!online) return ['wait', '连接中断，正在等待恢复…'];
+    if (!ble) return ['wait', bleError || '正在读取蓝牙列表…'];
+    if (isScanning()) return ['wait', '无线网络扫描进行中，完成后再开始。'];
+    if (isAttacking()) return ['wait', '无线反认证进行中，完成后再开始。'];
+    if (bleBusy === 'start') return ['wait', '正在启动 BLE 连接压制…'];
+    if (bleBusy === 'stop') return ['wait', '正在停止 BLE 连接压制…'];
+    if (bleBusy) return ['wait', '正在处理 BLE 请求…'];
+    if (isBleAttacking()) return ['wait', 'BLE 连接压制正在进行中。'];
+    if (busy) return ['wait', '正在处理无线网络请求，请稍候。'];
+    if (!bleSel) return ['wait', '请先选择一个可连接蓝牙设备。'];
+    return null;
+  }
+
+  function buildBleDevices() {
+    const list = ble ? ble.devices : [];
+    const sig = (bleLoaded ? '1' : '0') + '|' + (bleError || '') + '|' +
+      list.map(function (device) { return device.key + '|' + device.name; }).join(';');
+    if (sig === bleListSig) return;
+    bleListSig = sig;
+    el.bleDevice.textContent = '';
+    let placeholder = '正在读取蓝牙列表…';
+    if (bleLoaded && !list.length) placeholder = bleError || '未发现可连接蓝牙设备';
+    else if (list.length) placeholder = '请选择可连接 BLE 设备';
+    el.bleDevice.appendChild(new Option(placeholder, ''));
+    list.forEach(function (device) {
+      el.bleDevice.appendChild(new Option(bleOptionText(device), device.key));
+    });
+  }
+
+  function renderBle() {
+    const attack = ble && ble.attack ? ble.attack : null;
+    const active = isBleAttacking();
+    let label = '待命';
+    let state = 'idle';
+    if (bleBusy === 'start') { label = '启动中'; state = 'on'; }
+    else if (bleBusy === 'stop') { label = '停止中'; state = 'on'; }
+    else if (active) { label = '进行中'; state = 'on'; }
+    el.bleBadge.textContent = label;
+    el.bleBadge.dataset.state = state;
+
+    const target = bleSel;
+    el.bleTarget.dataset.empty = target ? 'false' : 'true';
+    el.bleTargetEmpty.hidden = !!target;
+    el.bleTargetFilled.hidden = !target;
+    if (target) {
+      el.bleTargetName.textContent = target.name || '（未广播）';
+      el.bleTargetAddress.textContent = target.address || '—';
+      el.bleTargetType.textContent = bleTypeName(target.addressType);
+      el.bleTargetRssi.textContent = target.rssi === null ? '—' : target.rssi + ' dBm';
+    }
+
+    el.bleCount.textContent = ble ? ble.devices.length + ' 个' : '— 个';
+    el.bleDevice.disabled = !online || !ble || active || bleBusy !== '';
+    el.bleDevice.value = target ? target.key : '';
+
+    const block = bleStartBlock();
+    el.bleStartBtn.disabled = !!block;
+    el.bleStartBtn.textContent = bleBusy === 'start' ? '正在启动…' : '开始连接压制';
+    el.bleStopBtn.disabled = !active || bleBusy !== '';
+    el.bleStopBtn.textContent = bleBusy === 'stop' ? '正在停止…' : '停止';
+    if (block) {
+      el.bleHint.dataset.tone = block[0];
+      el.bleHint.textContent = block[1];
+    } else {
+      el.bleHint.dataset.tone = 'ok';
+      el.bleHint.textContent = '准备就绪：对所选设备发起 ' + readBleSeconds() + ' 秒 BLE 连接压制。';
+    }
+
+    el.bleLive.hidden = !active;
+    if (active && attack) {
+      el.bleCountdown.textContent = String(Math.max(0, Math.round(attack.secondsLeft)));
+      el.bleAttempts.textContent = String(attack.attempts);
+      el.bleConnections.textContent = String(attack.connections);
+      el.bleLiveMeta.textContent = '目标：' + (attack.targetName || '（未广播）') + '（' + (attack.targetAddress || '—') + '） · 连接后立即断开，结束后自动恢复蓝牙扫描。';
+    }
+  }
+
+  async function loadBle() {
+    if (bleRefreshInFlight || !online || restarting) return;
+    bleRefreshInFlight = true;
+    let r = null;
+    try { r = await call('/api/ble', TO); } catch (error) { r = null; }
+    bleRefreshInFlight = false;
+    if (restarting || !online) return;
+    if (!r || !r.ok || !r.data || !Array.isArray(r.data.devices)) {
+      if (!bleLoaded) {
+        bleError = '蓝牙列表暂不可用，正在重试…';
+        renderBle();
+      }
+      return;
+    }
+    const data = r.data;
+    const attack = {
+      active: data.active === true,
+      targetAddress: typeof data.target_address === 'string' ? data.target_address : '',
+      targetName: typeof data.target_name === 'string' ? data.target_name : '',
+      targetAddressType: int(data.target_address_type),
+      secondsLeft: Math.max(0, int(data.seconds_left)),
+      attempts: int(data.attempts),
+      connections: int(data.connections)
+    };
+    const list = [];
+    data.devices.forEach(function (item, index) {
+      if (!item || typeof item !== 'object') return;
+      const rawRssi = (item.rssi === null || item.rssi === undefined || item.rssi === '') ? NaN : Number(item.rssi);
+      const device = {
+        address: typeof item.address === 'string' ? item.address.toUpperCase() : '',
+        addressType: int(item.address_type),
+        name: typeof item.name === 'string' ? item.name.trim() : '',
+        rssi: Number.isFinite(rawRssi) ? rawRssi : null
+      };
+      device.key = bleKey(device);
+      list.push(device);
+    });
+    const prev = ble;
+    const prevSel = bleSel;
+    let nextSel = prevSel ? (list.find(function (d) { return d.key === prevSel.key; }) || null) : null;
+    if (!nextSel && attack.active) {
+      nextSel = list.find(function (d) {
+        return same(d.address, attack.targetAddress) && d.addressType === attack.targetAddressType;
+      }) || null;
+    }
+    const lost = !!prevSel && !nextSel;
+    ble = { devices: list, attack: attack };
+    bleSel = nextSel;
+    bleLoaded = true;
+    bleError = null;
+    if (lost) say('warn', '原蓝牙目标已不在列表中，请重新选择。');
+    if (prev && prev.attack && prev.attack.active && !attack.active) {
+      say('ok', 'BLE 连接压制已结束：尝试 ' + attack.attempts + ' 次，成功连接 ' + attack.connections + ' 次。');
+    }
+    buildBleDevices();
+    renderBle();
+  }
+
+  async function bleStart() {
+    if (bleBusy) return;
+    if (bleStartBlock()) { renderBle(); return; }
+    if (!ble || !bleSel) return;
+    const seconds = readBleSeconds();
+    const url = '/api/ble/start?address=' + encodeURIComponent(bleSel.address) +
+      '&type=' + bleSel.addressType + '&seconds=' + seconds;
+    bleBusy = 'start';
+    say('info', '正在发送 BLE 连接压制启动请求…');
+    renderBle();
+    let r = null;
+    try { r = await call(url, ACT); } catch (error) { r = null; }
+    bleBusy = '';
+    if (!r) {
+      offline('BLE 启动请求未送达，正在确认设备状态…');
+      renderBle();
+      return;
+    }
+    if (!r.ok || !r.data || r.data.ok !== true) {
+      say('err', msgOf(r, 'BLE 连接压制启动失败，请稍后重试。'));
+      renderBle();
+      await loadBle();
+      return;
+    }
+    say('info', msgOf(r, 'BLE 连接压制已开始。'));
+    renderBle();
+    await loadBle();
+  }
+
+  async function bleStop() {
+    if (bleBusy || !ble || !ble.attack.active) return;
+    bleBusy = 'stop';
+    say('info', '正在发送 BLE 停止请求…');
+    renderBle();
+    let r = null;
+    try { r = await call('/api/ble/stop', ACT); } catch (error) { r = null; }
+    bleBusy = '';
+    if (!r) {
+      offline('BLE 停止请求未送达，正在确认设备状态…');
+      renderBle();
+      return;
+    }
+    if (!r.ok || (r.data && r.data.ok === false)) {
+      say('err', msgOf(r, '停止 BLE 连接压制失败，请稍后重试。'));
+      renderBle();
+      await loadBle();
+      return;
+    }
+    say('info', msgOf(r, '正在停止 BLE 连接压制。'));
+    renderBle();
+    await loadBle();
+  }
+
   function render() {
     renderTop();
     renderScan();
     renderTarget();
     renderControls();
     renderLive();
+    renderBle();
     el.msg.hidden = !msg;
     if (msg) {
       el.msg.dataset.tone = msg[0];
@@ -906,7 +1211,7 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
   }
 
   async function scan() {
-    if (busy || !online || !st || isScanning() || isAttacking()) return;
+    if (busy || bleBusy || !online || !st || isScanning() || isAttacking() || isBleAttacking()) return;
     busy = 'scan';
     wantScan = true;
     afterScan = false;
@@ -1014,14 +1319,23 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
     apsDirty = true;
     apsLoaded = false;
     pollUntil = 0;
+    ble = null;
+    bleSel = null;
+    bleBusy = '';
+    bleLoaded = false;
+    bleError = null;
+    bleListSig = '';
+    el.bleDevice.disabled = true;
+    buildBleDevices();
     buildAps();
   }
 
   async function restartDevice() {
-    if (busy || !online || !st) return;
-    if (!window.confirm('热重启会立即复位 ESP32-S3，正在进行的扫描或反认证将中断。继续？')) return;
+    if (busy || bleBusy || !online || !st) return;
+    if (!window.confirm('复位会立即重启 ESP32-S3，并自动重新上线；正在进行的扫描、反认证或 BLE 连接压制将中断。继续？')) return;
+    booted = false;
     busy = 'restart';
-    say('warn', '正在发送热重启请求…');
+    say('warn', '正在发送复位请求…');
     render();
     let r = null;
     try {
@@ -1035,20 +1349,52 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
       restarting = true;
       restartingUntil = Date.now() + RESTART_WINDOW;
       clearForRestart();
-      say('warn', '热重启请求未确认，正在等待设备恢复…');
+      say('warn', '复位请求未确认，正在等待设备恢复…');
       offline();
       render();
       return;
     }
     if (!r.ok || !r.data || r.data.ok !== true) {
-      say('err', msgOf(r, '热重启请求失败，请稍后重试。'));
+      say('err', msgOf(r, '复位请求失败，请稍后重试。'));
       render();
       return;
     }
     restarting = true;
     restartingUntil = Date.now() + RESTART_WINDOW;
     clearForRestart();
-    say('warn', '设备正在热重启，页面会在恢复后自动同步。');
+    say('warn', '设备正在复位，页面会在恢复后自动同步。');
+    offline();
+    render();
+  }
+
+  async function bootDevice() {
+    if (busy || bleBusy || !online || !st) return;
+    if (!window.confirm('BOOT 下载模式会让设备重启进入 ROM 下载端口，Wi-Fi 将断开且不会自动恢复。请用 USB 重新烧录固件；确认继续？')) return;
+    busy = 'boot';
+    say('warn', '正在请求进入 BOOT 下载模式…');
+    render();
+    let r = null;
+    try {
+      const response = await fetch('/api/boot', { method: 'POST', cache: 'no-store', headers: { Accept: 'application/json' } });
+      let data = null;
+      try { data = await response.json(); } catch (error) { data = null; }
+      r = { ok: response.ok, data: data };
+    } catch (error) { r = null; }
+    busy = '';
+    if (!r) {
+      say('err', 'BOOT 请求未送达，请检查设备链路后重试。');
+      render();
+      return;
+    }
+    if (!r.ok || !r.data || r.data.ok !== true) {
+      say('err', msgOf(r, '进入 BOOT 模式失败，请稍后重试。'));
+      render();
+      return;
+    }
+    booted = true;
+    restarting = false;
+    clearForRestart();
+    say('warn', '设备已进入 BOOT 下载模式，请用 USB 重新烧录固件；完成后刷新页面。');
     offline();
     render();
   }
@@ -1251,6 +1597,7 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
     el.startBtn.addEventListener('click', function () { run(start()); });
     el.stopBtn.addEventListener('click', function () { run(stop()); });
     el.restartBtn.addEventListener('click', function () { run(restartDevice()); });
+    el.bootBtn.addEventListener('click', function () { run(bootDevice()); });
     el.station.addEventListener('input', function () { render(); });
     document.querySelectorAll('input[name="seconds"]').forEach(function (radio) {
       radio.addEventListener('change', function () { render(); });
@@ -1261,8 +1608,24 @@ legend{padding:0;margin-bottom:6px;font-size:12px;line-height:1.4;color:var(--mu
         run(start());
       }
     });
+    el.bleDevice.addEventListener('change', function () {
+      const selectedKey = el.bleDevice.value;
+      bleSel = (ble && ble.devices ? ble.devices.find(function (device) {
+        return device.key === selectedKey;
+      }) : null) || null;
+      renderBle();
+    });
+    document.querySelectorAll('input[name="bleSeconds"]').forEach(function (radio) {
+      radio.addEventListener('change', function () { renderBle(); });
+    });
+    el.bleStartBtn.addEventListener('click', function () { run(bleStart()); });
+    el.bleStopBtn.addEventListener('click', function () { run(bleStop()); });
+    setInterval(function () {
+      if (online && st && !document.hidden) run(loadBle());
+    }, 2000);
     initLogs();
     render();
+    run(loadBle());
     tick().then(ensureWatch, function () {
       offline();
       render();

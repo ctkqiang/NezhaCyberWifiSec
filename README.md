@@ -23,6 +23,8 @@ NezhaCyberWifiSec 是一个运行在 **ESP32-S3 N16R8** 上的无线安全实验
 - **反认证测试**：选择目标接入点后，可以留空向全部终端广播，或填写单个终端地址进行定向发送；支持 5、15、30、60 秒持续时间、立即停止、倒计时与成功/失败帧计数。目标接入点与设备当前信道不同时，设备会切换到目标信道，Wi-Fi 会短暂断开并自动恢复。
 - **实时日志**：固件捕获 ESP-IDF 日志，通过 `/ws/logs` WebSocket 推送到网页控制台和 Android 应用；支持历史回放、自动滚动、暂停、清空与断线重连。设备启动或日志客户端接入时，会把无线热点、无线终端与已连接客户端的全部 IPv4/IPv6 地址写入日志；客户端获得新地址时也会实时记录。
 - **蓝牙 LE 扫描**：ESP32-S3 的 BLE 控制器启动后以低占空比持续被动扫描附近设备，在日志中记录本机蓝牙地址，以及每个设备的蓝牙地址、地址类型、名称与信号强度；日志客户端接入时输出当前设备快照。ESP32-S3 仅支持低功耗蓝牙，不支持经典蓝牙。
+- **BLE 连接压制**：网页控制台和 Android 应用会列出可连接的 BLE 广播设备；选择设备后可发起 5、15、30、60 秒的连接压制，反复连接并立即断开，实时显示尝试次数、成功连接次数与剩余时间。BLE 没有 Wi‑Fi 式可伪造的断开帧；该功能是连接请求层面的抗压测试，不会伪造链路层断开，也不是针对第三方已有连接的 deauth。压制期间暂停 BLE 扫描，结束后自动恢复。
+- **复位与 BOOT 模式**：网页控制台和 Android 应用都提供“复位”与“BOOT”操作。复位会重启设备并自动重新上线；BOOT 会让设备重启进入 ROM 下载模式，Wi‑Fi 断开，USB 端口重新枚举为下载端口，便于用 `make flash` 重新烧录。
 - **状态灯**：板载 WS2812 以颜色和呼吸/闪烁节奏表示空闲、扫描、反认证与错误状态。
 - **热重启**：在网页控制台点击“热重启”，或执行 `make hot-restart`，设备会软件复位并自动重新上线。
 - **两套界面**：网页控制台采用深石墨配哑金的运维风格，Android 应用采用近黑绿色的 CRT 终端风格；两者均使用中文界面。
@@ -46,7 +48,7 @@ make flash PORT=/dev/cu.usbmodemXXXX
 
 1. 连接开放热点 **NezhaCyber**；若系统提示“无互联网”，选择保持连接。
 2. 浏览器访问 `http://192.168.4.1/`。
-3. 点击“扫描附近网络”，选择目标，按需填写终端地址与持续时间，然后点击“开始反认证”。
+3. 在“Wi-Fi”标签页点击“扫描附近网络”，选择目标，按需填写终端地址与持续时间，然后点击“开始反认证”；如需测试 BLE，可切换到“蓝牙”标签页。
 
 ### 3. 安装 Android 客户端
 
@@ -93,7 +95,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - `NZ_PORTAL_AP_CHANNEL`：门户信道（默认 `1`）
 - `NZ_STATUS_LED_GPIO`、`NZ_STATUS_LED_COUNT`、`NZ_STATUS_LED_BRIGHTNESS`：WS2812 状态灯参数（默认 GPIO48、16 颗、亮度 32）
 
-状态灯在空闲时为蓝青色呼吸，扫描时为黄色闪烁，发送反认证时为红色快闪，错误时为红色常亮。
+状态灯在空闲时为蓝青色呼吸，扫描时为黄色闪烁，发送反认证或 BLE 连接压制时为红色快闪，错误时为红色常亮。
 
 ## 技术构成
 
@@ -102,9 +104,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | 固件 | 纯 C11、ESP-IDF 5.5.4、ESP32-S3 | `platform/`、`src/` |
 | 网页控制台 | 单文件 HTML、CSS、JavaScript、WebSocket | `src/portal.html` |
 | Android 终端 | Kotlin、Jetpack Compose、OkHttp、Android 10 及以上 | `app/` |
-| 蓝牙扫描 | ESP-IDF NimBLE、BLE 观察者、被动扫描 | `platform/esp32s3_bluetooth_log.c` |
+| 蓝牙扫描与 BLE 连接压制 | ESP-IDF NimBLE、BLE 观察者、Central 角色、被动扫描 | `platform/esp32s3_bluetooth_log.c` |
 | 主机测试 | C11 自测 | `tests/` |
 
-固件在本机 `80` 端口提供 JSON 控制接口（`/api/status`、`/api/aps`、`/api/scan`、`/api/start`、`/api/stop`、`/api/restart`），并在 `/ws/logs` 提供按行分隔的实时日志流。网页控制台与 Android 客户端共享这套接口。
+固件在本机 `80` 端口提供 JSON 控制接口（`/api/status`、`/api/aps`、`/api/scan`、`/api/start`、`/api/stop`、`/api/restart`、`/api/boot`、`/api/ble`、`/api/ble/start`、`/api/ble/stop`），并在 `/ws/logs` 提供按行分隔的实时日志流。网页控制台与 Android 客户端共享这套接口。
 
 Android 客户端的构建、自动接入流程与代码结构说明见 [`app/README.md`](app/README.md)。

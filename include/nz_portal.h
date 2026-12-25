@@ -64,6 +64,7 @@ nz_result_t nz_portal_begin_attack(nz_portal_t *portal,
 void nz_portal_end_attack(nz_portal_t *portal);
 bool nz_portal_attack_due(const nz_portal_t *portal, uint32_t current_time_milliseconds);
 bool nz_portal_attack_expired(const nz_portal_t *portal, uint32_t current_time_milliseconds);
+size_t nz_portal_json_escape(char *output, size_t capacity, const char *input);
 size_t nz_portal_format_status_json(const nz_portal_t *portal,
                                     bool raw_deauth_enabled,
                                     bool active_transmit_enabled,

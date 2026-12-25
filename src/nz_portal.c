@@ -15,7 +15,7 @@ static nz_mac_address_t nz_portal_broadcast_address(void) {
     return address;
 }
 
-static size_t nz_portal_json_escape(char *output, size_t capacity, const char *input) {
+size_t nz_portal_json_escape(char *output, size_t capacity, const char *input) {
     size_t used = 0;
 
     if (output == NULL || capacity == 0) {
