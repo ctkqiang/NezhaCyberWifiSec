@@ -212,5 +212,5 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "文档(固件): 镜像 ${RELEASE_TAG} 到 Pages"
+          git commit -m "文档(固件): 将 ${RELEASE_TAG} 固件镜像到 Pages"
           git push origin main
