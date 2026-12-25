@@ -1,5 +1,6 @@
 #include "esp32s3.h"
 #include "esp32s3_log_stream.h"
+#include "esp32s3_network_log.h"
 
 #include "esp_http_server.h"
 #include "esp_timer.h"
@@ -305,6 +306,7 @@ static esp_err_t nz_portal_handle_log_socket(httpd_req_t *request) {
 
     if (request->method == HTTP_GET) {
         ESP_LOGI(TAG, "实时日志客户端已连接");
+        nz_esp32s3_network_log_report();
         return ESP_OK;
     }
     memset(&frame, 0, sizeof(frame));
@@ -752,6 +754,7 @@ nz_result_t nz_esp32s3_portal_init(void) {
         }
     }
     nz_esp32s3_log_stream_attach(s_portal_http_server);
+    nz_esp32s3_network_log_init();
     nz_portal_set_message(&s_portal, "门户已就绪，请扫描附近 Wi-Fi");
     return NZ_OK;
 }

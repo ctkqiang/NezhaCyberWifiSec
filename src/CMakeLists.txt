@@ -16,6 +16,7 @@ set(NEZHA_IDF_SOURCES
     "../platform/esp32s3_console.c"
     "../platform/esp32s3_portal.c"
     "../platform/esp32s3_log_stream.c"
+    "../platform/esp32s3_network_log.c"
 )
 
 if(NEZHA_ESP32S3_RAW_DEAUTH_BACKEND)
