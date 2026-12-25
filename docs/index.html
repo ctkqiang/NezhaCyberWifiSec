@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="NezhaCyberWifiSec：运行在 ESP32-S3 上的本地无线安全实验终端，包含开放热点、中文 Web 门户、Android 红队操作台与实时日志。">
+  <title>NezhaCyberWifiSec · 无线安全实验终端</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="#top" aria-label="NezhaCyberWifiSec 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none">
+            <circle cx="12" cy="12" r="7.25" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M12 2.75v4.25M12 17v4.25M2.75 12H7M17 12h4.25" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M12 8.4l3.1 3.1-3.1 4.1-3.1-4.1L12 8.4Z" fill="currentColor"/>
+            <path d="M5.5 5.5l2.55 2.55M18.5 5.5l-2.55 2.55M5.5 18.5l2.55-2.55M18.5 18.5l-2.55-2.55" stroke="currentColor" stroke-width="1" opacity=".55"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>NezhaCyber</strong>
+          <span>Wireless Security Lab</span>
+        </span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#interfaces">界面</a>
+        <a href="#capabilities">能力</a>
+        <a href="#architecture">结构</a>
+        <a href="#quickstart">开始</a>
+      </nav>
+      <a class="nav-action" href="../README.md">README <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero container" id="top">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>ESP32-S3 · 本地无线安全实验终端</span>
+        <h1><span class="h1-line">一块 ESP32-S3，</span><span class="h1-line h1-accent">完整的无线安全终端。</span></h1>
+        <p class="lede">开放热点、中文 Web 门户、原生 Android 红队操作台和实时串口日志，集中在同一个本地实验终端。扫描附近 2.4 GHz 网络，选择目标，开始反认证或 BLE 连接压制，然后看着设备日志逐行出现。</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#quickstart">快速开始 <span aria-hidden="true">→</span></a>
+          <a class="button button-ghost" href="#interfaces">查看三种界面</a>
+        </div>
+        <ul class="stack" aria-label="技术栈">
+          <li>ESP-IDF 5.5.4</li>
+          <li>C11</li>
+          <li>Jetpack Compose</li>
+          <li>Android 10+</li>
+          <li>N16R8</li>
+        </ul>
+      </div>
+      <div class="hero-panel" aria-label="快速命令预览">
+        <div class="panel-bar">
+          <span class="panel-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="panel-title">nezha@lab</span>
+          <span class="panel-pill">LAB READY</span>
+        </div>
+        <div class="hero-panel-body">
+          <div class="command-line"><span class="prompt">$</span> make build</div>
+          <div class="command-result"><span class="ok">✓</span> ESP32-S3 firmware · <span class="dim">build/esp32s3/</span></div>
+          <div class="command-line"><span class="prompt">$</span> make flash</div>
+          <div class="command-result"><span class="ok">✓</span> AP <span class="mono-strong">NezhaCyber</span> · channel 1</div>
+          <div class="command-line"><span class="prompt">$</span> make install-android</div>
+          <div class="command-result"><span class="ok">✓</span> Android terminal installed</div>
+          <div class="hero-readout">
+            <div><span class="readout-label">API</span><span class="readout-value">http://192.168.4.1</span></div>
+            <div><span class="readout-label">LOGS</span><span class="readout-value">/ws/logs</span></div>
+            <div><span class="readout-label">BLE</span><span class="readout-value">passive scan · pressure</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="interfaces">
+      <div class="section-head">
+        <span class="section-index">01 / INTERFACES</span>
+        <h2>三种界面，同一个实验终端。</h2>
+        <p>三种入口共享同一套设备接口与实时日志。选择下方标签查看对应界面；截图中的扫描结果、SSID、BSSID、BLE 地址与 MAC 地址均已脱敏。</p>
+      </div>
+      <div class="showcase" data-showcase>
+        <div class="tablist" role="tablist" aria-label="界面预览">
+          <button class="tab is-active" type="button" role="tab" id="tab-terminal" aria-selected="true" aria-controls="panel-terminal" data-tab="terminal">
+            <span class="tab-index">01</span>
+            <span class="tab-copy"><strong>串口终端</strong><small>make monitor · 115200 baud</small></span>
+            <span class="tab-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="tab" type="button" role="tab" id="tab-portal" aria-selected="false" aria-controls="panel-portal" data-tab="portal" tabindex="-1">
+            <span class="tab-index">02</span>
+            <span class="tab-copy"><strong>Web 门户</strong><small>http://192.168.4.1</small></span>
+            <span class="tab-arrow" aria-hidden="true">→</span>
+          </button>
+          <button class="tab" type="button" role="tab" id="tab-android" aria-selected="false" aria-controls="panel-android" data-tab="android" tabindex="-1">
+            <span class="tab-index">03</span>
+            <span class="tab-copy"><strong>Android 终端</strong><small>Jetpack Compose · Android 10+</small></span>
+            <span class="tab-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+        <div class="stage">
+          <div class="tab-panel" id="panel-terminal" role="tabpanel" aria-labelledby="tab-terminal" data-panel="terminal">
+            <figure class="shot">
+              <div class="shot-frame shot-frame-dark">
+                <img src="screenshots/terminal.png" width="1400" height="880" alt="脱敏后的 NezhaCyberWifiSec 串口终端界面，展示 make monitor 与设备事件日志">
+              </div>
+              <figcaption>
+                <span class="caption-kicker">SERIAL / make monitor</span>
+                <p>从串口直接观察设备启动、扫描、信道切换、日志客户端接入与每一条任务事件。适合在实验台前确认固件当前状态。</p>
+              </figcaption>
+            </figure>
+          </div>
+          <div class="tab-panel" id="panel-portal" role="tabpanel" aria-labelledby="tab-portal" data-panel="portal">
+            <figure class="shot">
+              <div class="shot-frame shot-frame-dark">
+                <img src="screenshots/portal.png" width="1440" height="1142" alt="NezhaCyber 中文 Web 门户，展示目标发现、反认证控制与实时日志，扫描数据已脱敏">
+              </div>
+              <figcaption>
+                <span class="caption-kicker">WEB PORTAL / 192.168.4.1</span>
+                <p>浏览器的中文控制台：目标发现、反认证控制、BLE 连接压制与实时日志。打开热点后直接访问，无需安装客户端。</p>
+              </figcaption>
+            </figure>
+          </div>
+          <div class="tab-panel" id="panel-android" role="tabpanel" aria-labelledby="tab-android" data-panel="android">
+            <figure class="shot">
+              <div class="shot-frame shot-frame-phone">
+                <img src="screenshots/android.png" width="1080" height="2400" alt="NezhaCyber Android 红队操作台，深色等宽界面，扫描与 BLE 数量已脱敏">
+              </div>
+              <figcaption>
+                <span class="caption-kicker">ANDROID / xin.ctkqiang.cyber.console</span>
+                <p>红队操作台风格的原生 Android 客户端：顶部命令标签、链路遥测条、编号章节和等宽字体。系统确认窗口创建会话网络后即可开始操作。</p>
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+      <p class="redaction-note"><span class="redaction-mark">已脱敏</span> 截图不包含真实 SSID、BSSID、BLE 地址、MAC 地址或扫描结果；展示数据均为占位符。</p>
+    </section>
+
+    <section class="section container" id="capabilities">
+      <div class="section-head">
+        <span class="section-index">02 / CAPABILITIES</span>
+        <h2>从发现到验证，一条完整链路。</h2>
+        <p>Web 门户与 Android 应用调用同一套设备接口，看到的是同一份状态与同一个日志流。</p>
+      </div>
+      <div class="cap-grid">
+        <article class="cap-card">
+          <span class="cap-index">01</span>
+          <h3>WLAN 目标发现</h3>
+          <p>扫描附近 2.4 GHz 接入点，查看网络名称、接入点地址、信道、信号强度与加密状态。</p>
+        </article>
+        <article class="cap-card">
+          <span class="cap-index">02</span>
+          <h3>反认证测试</h3>
+          <p>对全部终端广播，或填写单个终端地址定向发送。支持 5 / 15 / 30 / 60 秒、立即停止、倒计时与发送计数。</p>
+        </article>
+        <article class="cap-card">
+          <span class="cap-index">03</span>
+          <h3>BLE 侦察</h3>
+          <p>低占空比被动扫描附近 BLE 广播，记录设备地址、地址类型、名称与 RSSI，并自动恢复扫描。</p>
+        </article>
+        <article class="cap-card">
+          <span class="cap-index">04</span>
+          <h3>BLE 连接压制</h3>
+          <p>选择可连接设备后发起 5 / 15 / 30 / 60 秒连接压力，实时显示尝试次数、成功连接次数与剩余时间。</p>
+        </article>
+        <article class="cap-card">
+          <span class="cap-index">05</span>
+          <h3>实时日志</h3>
+          <p>固件日志经 <code>/ws/logs</code> 推送；支持历史回放、自动滚动、暂停、清空与断线重连。</p>
+        </article>
+        <article class="cap-card">
+          <span class="cap-index">06</span>
+          <h3>设备控制</h3>
+          <p>热重启、复位与 BOOT 下载模式均可从两端操作；WS2812 状态灯同步反馈空闲、扫描、发送与错误状态。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section container" id="architecture">
+      <div class="arch-layout">
+        <div class="section-head arch-head">
+          <span class="section-index">03 / ARCHITECTURE</span>
+          <h2>本地优先，链路清晰。</h2>
+          <p>固件在 ESP32-S3 上提供访问点、HTTP JSON 控制接口和 WebSocket 日志流。Web 门户、Android 客户端与串口终端各自连接，互不遮挡。</p>
+          <dl class="arch-facts">
+            <div><dt>MCU</dt><dd>ESP32-S3 N16R8</dd></div>
+            <div><dt>Firmware</dt><dd>纯 C11 · ESP-IDF 5.5.4</dd></div>
+            <div><dt>Portal</dt><dd>单文件 HTML / CSS / JavaScript</dd></div>
+            <div><dt>Android</dt><dd>Kotlin · Jetpack Compose · OkHttp</dd></div>
+          </dl>
+        </div>
+        <div class="arch-card">
+          <div class="arch-card-bar">
+            <span>DEVICE MAP</span>
+            <span class="arch-status"><i aria-hidden="true"></i>AP READY</span>
+          </div>
+          <div class="arch-diagram" aria-label="设备结构示意">
+            <div class="arch-root"><span class="arch-node">ESP32-S3 N16R8</span><span class="arch-tag">NezhaCyberWifiSec</span></div>
+            <div class="arch-branch">
+              <span class="arch-key">AP</span>
+              <span class="arch-value">NezhaCyber · <code>192.168.4.1</code></span>
+            </div>
+            <div class="arch-branch">
+              <span class="arch-key">HTTP</span>
+              <span class="arch-value"><code>/api/status</code> <code>/api/aps</code> <code>/api/scan</code> <code>/api/start</code> <code>/api/ble</code></span>
+            </div>
+            <div class="arch-branch">
+              <span class="arch-key">WS</span>
+              <span class="arch-value"><code>/ws/logs</code> <span class="arch-muted">历史 + 实时日志</span></span>
+            </div>
+            <div class="arch-branch">
+              <span class="arch-key">RADIO</span>
+              <span class="arch-value">2.4 GHz Wi-Fi <span class="arch-muted">+</span> BLE passive scan</span>
+            </div>
+            <div class="arch-clients">
+              <span class="arch-client">Web Portal</span>
+              <span class="arch-client">Android</span>
+              <span class="arch-client">Serial</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="quickstart">
+      <div class="section-head">
+        <span class="section-index">04 / QUICKSTART</span>
+        <h2>三条命令，进入实验。</h2>
+        <p>准备 ESP32-S3、Android 10 及以上设备，以及已取得书面授权的隔离无线实验环境。</p>
+      </div>
+      <div class="quick-grid">
+        <div class="code-card">
+          <div class="code-card-bar">
+            <span class="code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span>Terminal</span>
+            <button class="copy-button" type="button" data-copy="quickstart-code">复制</button>
+          </div>
+          <pre class="code-block"><code id="quickstart-code"><span class="code-prompt">$</span> make flash
+<span class="code-prompt">$</span> make install-android
+<span class="code-prompt">$</span> make monitor</code></pre>
+          <p class="code-note"><code>make flash</code> 构建并烧录固件，<code>make install-android</code> 构建并安装原生客户端，<code>make monitor</code> 打开串口日志。</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <span class="step-number">01</span>
+            <div><h3>连接热点</h3><p>把电脑或手机连接到设备释放的开放热点 <code>NezhaCyber</code>。</p></div>
+          </li>
+          <li>
+            <span class="step-number">02</span>
+            <div><h3>打开控制台</h3><p>浏览器访问 <code>http://192.168.4.1/</code>，或打开 Android 终端完成系统接入确认。</p></div>
+          </li>
+          <li>
+            <span class="step-number">03</span>
+            <div><h3>扫描、选择、开始</h3><p>在 WLAN 标签页选择目标，设置持续时间；需要验证 BLE 时切到 BLE 标签页。实时结果会出现在日志与面板中。</p></div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="scope container" aria-label="授权范围提示">
+      <div class="scope-card">
+        <span class="scope-mark" aria-hidden="true">!</span>
+        <div>
+          <strong>授权范围</strong>
+          <p>仅在已取得书面授权、与外界隔离的实验环境中使用本项目。</p>
+        </div>
+        <a href="../README.md">完整说明 <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark brand-mark-small" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+            <circle cx="12" cy="12" r="7.25" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M12 2.75v4.25M12 17v4.25M2.75 12H7M17 12h4.25" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M12 8.4l3.1 3.1-3.1 4.1-3.1-4.1L12 8.4Z" fill="currentColor"/>
+          </svg>
+        </span>
+        <span>NezhaCyberWifiSec</span>
+      </div>
+      <div class="footer-links">
+        <a href="../README.md">README</a>
+        <a href="../app/README.md">Android README</a>
+        <a href="#top">回到顶部</a>
+      </div>
+      <span class="footer-meta">本地无线安全实验终端 · 截图已脱敏</span>
+    </div>
+  </footer>
+</body>
+</html>
