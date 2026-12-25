@@ -741,13 +741,7 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 notice = null,
             )
         }
-        connectionAttemptJob = viewModelScope.launch {
-            if (refreshStatusOnce(DeviceContract.PROBE_TIMEOUT_MILLISECONDS)) {
-                becomeOnline(reused = true, recovered = hasEverBeenOnline)
-                return@launch
-            }
-            requestWifiNetworkOrPermission()
-        }
+        requestWifiNetworkOrPermission()
     }
 
     private fun requestWifiNetworkOrPermission() {
@@ -775,10 +769,6 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                     ConsoleText.WAITING_FOR_NETWORK
                 },
             )
-        }
-        if (wirelessLinkManager.bindExistingDeviceNetwork()) {
-            scheduleConnectionRequestTimeout()
-            return
         }
         wirelessLinkManager.requestDeviceNetwork()
         scheduleConnectionRequestTimeout()
@@ -949,10 +939,6 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 return@launch
             }
             if (_screenState.value.connectionPhase == ConnectionPhase.ONLINE) {
-                return@launch
-            }
-            if (refreshStatusOnce(DeviceContract.PROBE_TIMEOUT_MILLISECONDS)) {
-                becomeOnline(reused = true, recovered = hasEverBeenOnline)
                 return@launch
             }
             if (recoveryAttempt != automaticRecoveryAttempts) {

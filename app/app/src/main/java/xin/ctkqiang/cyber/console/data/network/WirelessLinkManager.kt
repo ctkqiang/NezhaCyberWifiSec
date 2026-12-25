@@ -8,7 +8,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiNetworkSpecifier
-import android.net.wifi.WifiInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -149,32 +148,6 @@ class WirelessLinkManager(context: Context) {
             releaseCurrentConnection()
             publish(WirelessLinkPhase.FAILED)
         }
-    }
-
-    fun bindExistingDeviceNetwork(): Boolean {
-        val existingNetwork = connectivityManager.allNetworks.firstOrNull { network ->
-            val capabilities = connectivityManager.getNetworkCapabilities(network)
-                ?: return@firstOrNull false
-            if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-                return@firstOrNull false
-            }
-            val wifiInfo = capabilities.transportInfo as? WifiInfo
-                ?: return@firstOrNull false
-            wifiInfo.ssid?.trim('"') == DeviceContract.NETWORK_NAME
-        } ?: return false
-
-        releaseCurrentConnection()
-        generation += 1
-        val bound = connectivityManager.bindProcessToNetwork(existingNetwork)
-        Log.i(DiagnosticTags.LINK, "发现已连接的 NezhaCyber，直接绑定=$bound")
-        DiagnosticRecorder.record(DiagnosticTags.LINK, "bindExistingDeviceNetwork bound=$bound")
-        if (!bound) {
-            return false
-        }
-        DeviceSocketFactory.bind(existingNetwork)
-        boundNetwork = existingNetwork
-        publish(WirelessLinkPhase.AVAILABLE)
-        return true
     }
 
     fun releaseCurrentConnection() {
