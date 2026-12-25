@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -96,8 +96,8 @@ private fun DurationOption(
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .background(backgroundColor, RectangleShape)
-            .border(1.dp, borderColor, RectangleShape)
+            .background(backgroundColor, RoundedCornerShape(16.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
             .selectable(
                 selected = selected,
                 enabled = enabled,

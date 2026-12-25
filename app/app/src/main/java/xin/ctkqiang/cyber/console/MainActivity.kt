@@ -33,7 +33,10 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             NezhaCyberTheme {
-                ConsoleScreen(viewModel = consoleViewModel)
+                ConsoleScreen(
+                    viewModel = consoleViewModel,
+                    initialTabIndex = intent?.getIntExtra(EXTRA_INITIAL_TAB, 0) ?: 0,
+                )
                 LaunchedEffect(Unit) {
                     consoleViewModel.events.collect { event ->
                         when (event) {
@@ -59,5 +62,9 @@ class MainActivity : ComponentActivity() {
             Uri.fromParts("package", packageName, null),
         )
         startActivity(intent)
+    }
+
+    private companion object {
+        const val EXTRA_INITIAL_TAB = "initialTab"
     }
 }

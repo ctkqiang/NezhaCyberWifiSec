@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -33,8 +33,8 @@ fun StatusStrip(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .background(ConsolePalette.SurfaceRaised, RectangleShape)
-            .border(1.dp, ConsolePalette.Border, RectangleShape),
+            .background(ConsolePalette.SurfaceRaised, RoundedCornerShape(16.dp))
+            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(16.dp)),
     ) {
         if (maxWidth >= 280.dp) {
             Row(modifier = Modifier.height(IntrinsicSize.Min)) {

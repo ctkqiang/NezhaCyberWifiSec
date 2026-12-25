@@ -1,6 +1,9 @@
 package xin.ctkqiang.cyber.console.data.network
 
 import xin.ctkqiang.cyber.console.data.model.AccessPoint
+import xin.ctkqiang.cyber.console.data.model.BluetoothAttackStatus
+import xin.ctkqiang.cyber.console.data.model.BluetoothDevice
+import xin.ctkqiang.cyber.console.data.model.BluetoothSnapshot
 import xin.ctkqiang.cyber.console.data.model.DeviceAction
 import xin.ctkqiang.cyber.console.data.model.DeviceStatus
 import org.json.JSONObject
@@ -57,6 +60,44 @@ object DeviceResponseParser {
         return DeviceAction(
             succeeded = root.optBoolean("ok", false),
             message = root.optionalText("message").trim(),
+        )
+    }
+
+    fun parseBluetoothSnapshot(payload: String): BluetoothSnapshot {
+        val root = JSONObject(payload)
+        val items = root.optJSONArray("devices") ?: return BluetoothSnapshot(
+            devices = emptyList(),
+            attack = parseBluetoothAttack(root),
+        )
+        val devices = ArrayList<BluetoothDevice>(items.length())
+        for (position in 0 until items.length()) {
+            val item = items.optJSONObject(position) ?: continue
+            val signalStrength = if (item.isNull("rssi")) null else item.optInt("rssi")
+            devices.add(
+                BluetoothDevice(
+                    address = item.optionalText("address").uppercase(),
+                    name = item.optionalText("name").trim(),
+                    addressType = item.optInt("address_type", 0),
+                    signalStrengthDbm = signalStrength,
+                    connectable = item.optBoolean("connectable", true),
+                ),
+            )
+        }
+        return BluetoothSnapshot(
+            devices = devices,
+            attack = parseBluetoothAttack(root),
+        )
+    }
+
+    private fun parseBluetoothAttack(root: JSONObject): BluetoothAttackStatus {
+        return BluetoothAttackStatus(
+            active = root.optBoolean("active", false),
+            targetAddress = root.optionalText("target_address").uppercase(),
+            targetName = root.optionalText("target_name").trim(),
+            targetAddressType = root.optInt("target_address_type", 0),
+            secondsLeft = root.optInt("seconds_left", 0),
+            attempts = root.optInt("attempts", 0),
+            connections = root.optInt("connections", 0),
         )
     }
 

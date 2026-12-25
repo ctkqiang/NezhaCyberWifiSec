@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -68,21 +68,19 @@ fun AccessPointPanel(
             )
         },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TerminalButton(
-                text = scanButtonText,
-                onClick = onScanClick,
-                enabled = state.canScanAccessPoints(),
-                tone = TerminalButtonTone.PRIMARY,
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = scanHint,
-                style = ConsoleTypography.helper,
-                color = scanHintColor,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        TerminalButton(
+            text = scanButtonText,
+            onClick = onScanClick,
+            enabled = state.canScanAccessPoints(),
+            tone = TerminalButtonTone.PRIMARY,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = scanHint,
+            style = ConsoleTypography.helper,
+            color = scanHintColor,
+        )
         if (state.accessPoints.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             if (!selectionEnabled) {
@@ -142,14 +140,14 @@ private fun AccessPointEmptyState(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ConsolePalette.Field, RectangleShape)
-            .border(1.dp, ConsolePalette.Border, RectangleShape)
+            .background(ConsolePalette.Field, RoundedCornerShape(16.dp))
+            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "> $title",
+                text = title,
                 style = ConsoleTypography.emptyTitle,
                 color = ConsolePalette.TextPrimary,
                 textAlign = TextAlign.Center,

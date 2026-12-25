@@ -15,13 +15,14 @@ fun connectionPhaseLabel(phase: ConnectionPhase): String {
         ConnectionPhase.RECOVERING -> ConsoleText.LINK_BADGE_RECOVERING
         ConnectionPhase.RESTARTING -> ConsoleText.LINK_BADGE_RESTARTING
         ConnectionPhase.UNAVAILABLE -> ConsoleText.LINK_BADGE_UNAVAILABLE
+        ConnectionPhase.BOOTLOADER -> ConsoleText.LINK_BADGE_BOOTLOADER
     }
 }
 
 fun connectionPhaseTone(phase: ConnectionPhase): ConsoleTone {
     return when (phase) {
         ConnectionPhase.ONLINE -> ConsoleTone.ACCENT
-        ConnectionPhase.PERMISSION_DENIED, ConnectionPhase.UNAVAILABLE -> ConsoleTone.DANGER
+        ConnectionPhase.PERMISSION_DENIED, ConnectionPhase.UNAVAILABLE, ConnectionPhase.BOOTLOADER -> ConsoleTone.DANGER
         ConnectionPhase.PROBING,
         ConnectionPhase.AWAITING_PERMISSION,
         ConnectionPhase.CONNECTING,
@@ -34,7 +35,7 @@ fun connectionPhaseTone(phase: ConnectionPhase): ConsoleTone {
 fun connectionNoteColor(phase: ConnectionPhase): Color {
     return when (phase) {
         ConnectionPhase.ONLINE -> ConsolePalette.Accent
-        ConnectionPhase.PERMISSION_DENIED, ConnectionPhase.UNAVAILABLE -> ConsolePalette.Danger
+        ConnectionPhase.PERMISSION_DENIED, ConnectionPhase.UNAVAILABLE, ConnectionPhase.BOOTLOADER -> ConsolePalette.Danger
         else -> ConsolePalette.Warning
     }
 }
@@ -44,5 +45,6 @@ fun connectionAllowsRetry(phase: ConnectionPhase): Boolean {
         phase == ConnectionPhase.RECOVERING ||
         phase == ConnectionPhase.RESTARTING ||
         phase == ConnectionPhase.UNAVAILABLE ||
+        phase == ConnectionPhase.BOOTLOADER ||
         phase == ConnectionPhase.PERMISSION_DENIED
 }

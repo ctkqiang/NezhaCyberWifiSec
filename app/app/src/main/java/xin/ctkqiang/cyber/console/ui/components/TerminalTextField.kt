@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -73,8 +73,8 @@ fun TerminalTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .background(ConsolePalette.Field, RectangleShape)
-                .border(1.dp, borderColor, RectangleShape)
+                .background(ConsolePalette.Field, RoundedCornerShape(16.dp))
+                .border(1.dp, borderColor, RoundedCornerShape(16.dp))
                 .onFocusChanged { focusState -> focused = focusState.isFocused }
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             keyboardOptions = KeyboardOptions(
@@ -86,23 +86,15 @@ fun TerminalTextField(
                 onDone = { focusManager.clearFocus() },
             ),
             decorationBox = { innerTextField ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = ">",
-                        style = ConsoleTypography.field,
-                        color = if (enabled) ConsolePalette.Accent else ConsolePalette.DisabledText,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (value.isEmpty()) {
-                            Text(
-                                text = placeholder,
-                                style = ConsoleTypography.fieldPlaceholder,
-                                color = ConsolePalette.TextMuted,
-                            )
-                        }
-                        innerTextField()
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = ConsoleTypography.fieldPlaceholder,
+                            color = ConsolePalette.TextMuted,
+                        )
                     }
+                    innerTextField()
                 }
             },
         )

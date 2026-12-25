@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,15 +30,15 @@ fun ConsoleBadge(
     val border = badgeBorder(tone)
     Row(
         modifier = modifier
-            .background(background, RectangleShape)
-            .border(1.dp, border, RectangleShape)
+            .background(background, RoundedCornerShape(50))
+            .border(1.dp, border, RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(6.dp)
-                .background(foreground, RectangleShape),
+                .background(foreground, RoundedCornerShape(50)),
         )
         Spacer(Modifier.width(6.dp))
         Text(text = text, style = ConsoleTypography.badge, color = foreground)

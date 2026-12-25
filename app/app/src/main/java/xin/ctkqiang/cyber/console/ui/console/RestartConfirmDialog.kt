@@ -10,15 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -31,6 +31,41 @@ import xin.ctkqiang.cyber.console.ui.theme.ConsoleTypography
 @Composable
 fun RestartConfirmDialog(
     visible: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DeviceActionConfirmDialog(
+        visible = visible,
+        title = ConsoleText.RESTART_DIALOG_TITLE,
+        body = ConsoleText.RESTART_DIALOG_BODY,
+        confirmLabel = ConsoleText.RESTART_DIALOG_CONFIRM,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+fun BootConfirmDialog(
+    visible: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DeviceActionConfirmDialog(
+        visible = visible,
+        title = ConsoleText.BOOT_DIALOG_TITLE,
+        body = ConsoleText.BOOT_DIALOG_BODY,
+        confirmLabel = ConsoleText.BOOT_DIALOG_CONFIRM,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun DeviceActionConfirmDialog(
+    visible: Boolean,
+    title: String,
+    body: String,
+    confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -53,38 +88,38 @@ fun RestartConfirmDialog(
         ) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 480.dp)
+                    .widthIn(max = 440.dp)
                     .fillMaxWidth()
-                    .background(ConsolePalette.Surface, RectangleShape)
-                    .border(1.dp, ConsolePalette.WarningBorder, RectangleShape)
-                    .padding(18.dp),
+                    .background(ConsolePalette.Surface, RoundedCornerShape(24.dp))
+                    .border(1.dp, ConsolePalette.WarningBorder, RoundedCornerShape(24.dp))
+                    .padding(22.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .background(ConsolePalette.Warning, RectangleShape),
-                    )
-                    Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(ConsolePalette.WarningSurface, RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        text = ConsoleText.RESTART_DIALOG_TITLE,
+                        text = "!",
                         style = ConsoleTypography.panelTitle,
                         color = ConsolePalette.Warning,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "[ ! ]",
-                        style = ConsoleTypography.panelIndex,
-                        color = ConsolePalette.Warning,
+                        textAlign = TextAlign.Center,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.size(16.dp))
                 Text(
-                    text = ConsoleText.RESTART_DIALOG_BODY,
+                    text = title,
+                    style = ConsoleTypography.panelTitle,
+                    color = ConsolePalette.TextPrimary,
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    text = body,
                     style = ConsoleTypography.body,
                     color = ConsolePalette.TextSecondary,
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.size(22.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
@@ -97,9 +132,9 @@ fun RestartConfirmDialog(
                     )
                     Spacer(Modifier.width(8.dp))
                     TerminalButton(
-                        text = ConsoleText.RESTART_DIALOG_CONFIRM,
+                        text = confirmLabel,
                         onClick = onConfirm,
-                        tone = TerminalButtonTone.DANGER,
+                        tone = TerminalButtonTone.WARNING,
                     )
                 }
             }

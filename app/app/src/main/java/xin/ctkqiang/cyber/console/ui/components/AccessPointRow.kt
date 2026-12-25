@@ -8,22 +8,23 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,7 +35,6 @@ import xin.ctkqiang.cyber.console.data.model.AccessPoint
 import xin.ctkqiang.cyber.console.ui.theme.ConsolePalette
 import xin.ctkqiang.cyber.console.ui.theme.ConsoleTypography
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccessPointRow(
     accessPoint: AccessPoint,
@@ -46,6 +46,7 @@ fun AccessPointRow(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val focused by interactionSource.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(16.dp)
     val backgroundColor = when {
         selected -> ConsolePalette.AccentSurface
         pressed && enabled -> ConsolePalette.SurfaceRaised
@@ -58,21 +59,16 @@ fun AccessPointRow(
         enabled -> ConsolePalette.Border
         else -> ConsolePalette.DisabledBorder
     }
-    val primaryTextColor = when {
-        selected || enabled -> ConsolePalette.TextPrimary
-        else -> ConsolePalette.TextSecondary
-    }
-    val secondaryTextColor = when {
-        selected || enabled -> ConsolePalette.TextSecondary
-        else -> ConsolePalette.TextMuted
-    }
+    val primaryTextColor = if (enabled || selected) ConsolePalette.TextPrimary else ConsolePalette.TextSecondary
+    val secondaryTextColor = if (enabled || selected) ConsolePalette.TextSecondary else ConsolePalette.TextMuted
     val displayName = accessPoint.networkName.ifEmpty { ConsoleText.HIDDEN_NETWORK }
 
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(backgroundColor, RectangleShape)
-            .border(1.dp, borderColor, RectangleShape)
+            .clip(shape)
+            .background(backgroundColor)
+            .border(1.dp, borderColor, shape)
             .selectable(
                 selected = selected,
                 enabled = enabled,
@@ -81,83 +77,60 @@ fun AccessPointRow(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.width(24.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = if (selected) ">" else " ",
+                    text = displayName,
                     style = ConsoleTypography.valueStrong,
-                    color = ConsolePalette.Accent,
+                    color = primaryTextColor,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = ConsoleNumbers.formatAccessPointNumber(accessPoint.index),
-                    style = ConsoleTypography.logGutter,
-                    color = if (selected) ConsolePalette.Accent else ConsolePalette.TextMuted,
+                Spacer(Modifier.width(8.dp))
+                SecurityTag(
+                    secure = accessPoint.secure,
+                    enabled = enabled || selected,
                 )
             }
-            Spacer(Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = ConsoleText.NETWORK_NAME,
-                        style = ConsoleTypography.label,
-                        color = ConsolePalette.TextMuted,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = displayName,
-                        style = ConsoleTypography.valueStrong,
-                        color = primaryTextColor,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    SecurityTag(
-                        secure = accessPoint.secure,
-                        enabled = enabled,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    AccessPointMeta(
-                        label = ConsoleText.ACCESS_POINT_ADDRESS,
-                        value = accessPoint.accessPointAddress.ifEmpty { ConsoleText.UNKNOWN_VALUE },
-                        valueColor = secondaryTextColor,
-                    )
-                    AccessPointMeta(
-                        label = ConsoleText.CHANNEL,
-                        value = ConsoleNumbers.formatChannel(accessPoint.channel),
-                        valueColor = secondaryTextColor,
-                    )
-                    AccessPointMeta(
-                        label = ConsoleText.SIGNAL_STRENGTH,
-                        value = ConsoleNumbers.formatSignalStrength(accessPoint.signalStrengthDbm),
-                        valueColor = secondaryTextColor,
-                        leading = {
-                            SignalMeter(
-                                signalStrengthDbm = accessPoint.signalStrengthDbm,
-                                active = enabled || selected,
-                            )
-                        },
-                    )
-                }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = accessPoint.accessPointAddress.ifEmpty { ConsoleText.UNKNOWN_VALUE },
+                style = ConsoleTypography.bodySmall,
+                color = secondaryTextColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(7.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MetaText(
+                    label = ConsoleText.CHANNEL,
+                    value = ConsoleNumbers.formatChannel(accessPoint.channel),
+                    color = secondaryTextColor,
+                )
+                SignalMeta(
+                    signalStrengthDbm = accessPoint.signalStrengthDbm,
+                    color = secondaryTextColor,
+                    active = enabled || selected,
+                )
             }
         }
+        Spacer(Modifier.width(12.dp))
+        SelectionIndicator(selected = selected, enabled = enabled)
     }
 }
 
 @Composable
-private fun AccessPointMeta(
+private fun MetaText(
     label: String,
     value: String,
-    valueColor: Color,
-    leading: (@Composable () -> Unit)? = null,
+    color: Color,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -165,15 +138,37 @@ private fun AccessPointMeta(
             style = ConsoleTypography.label,
             color = ConsolePalette.TextMuted,
         )
-        Spacer(Modifier.width(5.dp))
-        if (leading != null) {
-            leading()
-            Spacer(Modifier.width(4.dp))
-        }
+        Spacer(Modifier.width(6.dp))
         Text(
             text = value,
             style = ConsoleTypography.bodySmall,
-            color = valueColor,
+            color = color,
+        )
+    }
+}
+
+@Composable
+private fun SignalMeta(
+    signalStrengthDbm: Int?,
+    color: Color,
+    active: Boolean,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = ConsoleText.SIGNAL_STRENGTH,
+            style = ConsoleTypography.label,
+            color = ConsolePalette.TextMuted,
+        )
+        Spacer(Modifier.width(6.dp))
+        SignalMeter(
+            signalStrengthDbm = signalStrengthDbm,
+            active = active,
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = ConsoleNumbers.formatSignalStrength(signalStrengthDbm),
+            style = ConsoleTypography.bodySmall,
+            color = color,
         )
     }
 }
@@ -184,28 +179,30 @@ private fun SecurityTag(
     enabled: Boolean,
 ) {
     val color = when {
-        !enabled && secure -> ConsolePalette.AccentDim
         !enabled -> ConsolePalette.TextMuted
-        secure -> ConsolePalette.Accent
+        secure -> ConsolePalette.Success
         else -> ConsolePalette.Warning
     }
-    val borderColor = when {
+    val background = when {
+        !enabled -> ConsolePalette.SurfaceRaised
+        secure -> ConsolePalette.SuccessSurface
+        else -> ConsolePalette.WarningSurface
+    }
+    val border = when {
         !enabled -> ConsolePalette.DisabledBorder
-        secure -> ConsolePalette.AccentDim
+        secure -> ConsolePalette.SuccessBorder
         else -> ConsolePalette.WarningBorder
     }
+    val shape = RoundedCornerShape(50)
     Box(
         modifier = Modifier
-            .background(
-                if (secure) ConsolePalette.SurfaceRaised else ConsolePalette.WarningSurface,
-                RectangleShape,
-            )
-            .border(1.dp, borderColor, RectangleShape)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .background(background, shape)
+            .border(1.dp, border, shape)
+            .padding(horizontal = 7.dp, vertical = 3.dp),
     ) {
         Text(
             text = if (secure) ConsoleText.SECURITY_ENCRYPTED else ConsoleText.SECURITY_OPEN,
-            style = ConsoleTypography.label,
+            style = ConsoleTypography.badge,
             color = color,
             maxLines = 1,
         )
@@ -218,7 +215,7 @@ private fun SignalMeter(
     active: Boolean,
 ) {
     val activeBars = signalBarCount(signalStrengthDbm)
-    val activeColor = if (active) ConsolePalette.AccentDim else ConsolePalette.TextMuted
+    val activeColor = if (active) ConsolePalette.Accent else ConsolePalette.TextMuted
     Row(
         modifier = Modifier.height(12.dp),
         verticalAlignment = Alignment.Bottom,
@@ -229,10 +226,41 @@ private fun SignalMeter(
                 modifier = Modifier
                     .width(3.dp)
                     .height((4 + barIndex * 2).dp)
+                    .clip(RoundedCornerShape(50))
                     .background(
                         if (barIndex < activeBars) activeColor else ConsolePalette.Border,
-                        RectangleShape,
                     ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectionIndicator(
+    selected: Boolean,
+    enabled: Boolean,
+) {
+    Box(
+        modifier = Modifier
+            .size(24.dp)
+            .clip(CircleShape)
+            .border(
+                width = 2.dp,
+                color = when {
+                    selected -> ConsolePalette.Accent
+                    enabled -> ConsolePalette.BorderStrong
+                    else -> ConsolePalette.DisabledBorder
+                },
+                shape = CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .size(11.dp)
+                    .clip(CircleShape)
+                    .background(ConsolePalette.Accent),
             )
         }
     }

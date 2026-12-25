@@ -13,6 +13,7 @@ import xin.ctkqiang.cyber.console.core.diagnostics.DiagnosticRecorder
 import xin.ctkqiang.cyber.console.core.format.DeviceMessageNormalizer
 import xin.ctkqiang.cyber.console.core.format.HardwareAddressValidator
 import xin.ctkqiang.cyber.console.data.model.AccessPoint
+import xin.ctkqiang.cyber.console.data.model.BluetoothDevice
 import xin.ctkqiang.cyber.console.data.model.DeviceStatus
 import xin.ctkqiang.cyber.console.data.model.LogLine
 import xin.ctkqiang.cyber.console.data.network.WirelessLinkManager
@@ -49,6 +50,8 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
     private var connectionRequestTimeoutJob: Job? = null
     private var commandJob: Job? = null
     private var accessPointLoadJob: Job? = null
+    private var bluetoothPollingJob: Job? = null
+    private var bluetoothCommandJob: Job? = null
     private var consecutiveStatusFailures: Int = 0
     private var automaticRecoveryAttempts: Int = 0
     private var hasEverBeenOnline: Boolean = false
@@ -259,6 +262,125 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun selectBluetoothDevice(device: BluetoothDevice) {
+        val state = _screenState.value
+        if (!state.canSelectBluetoothDevice()) {
+            return
+        }
+        val currentDevice = state.bluetoothDevices.firstOrNull { candidate ->
+            candidate.address == device.address && candidate.addressType == device.addressType
+        } ?: return
+        _screenState.update { currentState ->
+            currentState.copy(selectedBluetoothDevice = currentDevice)
+        }
+    }
+
+    fun selectBluetoothDuration(seconds: Int) {
+        if (seconds !in DeviceContract.DURATION_OPTIONS_SECONDS) {
+            return
+        }
+        if (_screenState.value.isBluetoothInputLocked()) {
+            return
+        }
+        _screenState.update { state -> state.copy(bluetoothDurationSeconds = seconds) }
+    }
+
+    fun startBluetoothAttack() {
+        val state = _screenState.value
+        if (!state.canStartBluetoothAttack()) {
+            return
+        }
+        val target = state.selectedBluetoothDevice ?: return
+        bluetoothCommandJob?.cancel()
+        _screenState.update { it.copy(bluetoothStarting = true, bluetoothError = null) }
+        setNoticeText(ConsoleText.BLUETOOTH_START_REQUEST_SENT, ConsoleTone.NEUTRAL)
+        bluetoothCommandJob = viewModelScope.launch {
+            try {
+                val action = repository.startBluetoothAttack(
+                    targetAddress = target.address,
+                    targetAddressType = target.addressType,
+                    durationSeconds = state.bluetoothDurationSeconds,
+                )
+                if (_screenState.value.connectionPhase != ConnectionPhase.ONLINE) {
+                    _screenState.update { it.copy(bluetoothStarting = false) }
+                    return@launch
+                }
+                _screenState.update { it.copy(bluetoothStarting = false) }
+                if (action.succeeded) {
+                    setNoticeText(
+                        normalizedMessageOrFallback(
+                            action.message,
+                            ConsoleText.BLUETOOTH_START_ACCEPTED,
+                        ),
+                        ConsoleTone.ACCENT,
+                    )
+                } else {
+                    setNoticeText(
+                        normalizedMessageOrFallback(
+                            action.message,
+                            ConsoleText.BLUETOOTH_START_REJECTED,
+                        ),
+                        ConsoleTone.DANGER,
+                    )
+                }
+                refreshBluetoothSnapshotOnce()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _screenState.update { it.copy(bluetoothStarting = false) }
+                if (_screenState.value.connectionPhase == ConnectionPhase.ONLINE) {
+                    setNoticeText(ConsoleText.BLUETOOTH_START_UNREACHABLE, ConsoleTone.DANGER)
+                    refreshBluetoothSnapshotOnce()
+                }
+            }
+        }
+    }
+
+    fun stopBluetoothAttack() {
+        val state = _screenState.value
+        if (!state.canStopBluetoothAttack()) {
+            return
+        }
+        bluetoothCommandJob?.cancel()
+        _screenState.update { it.copy(bluetoothStopping = true) }
+        setNoticeText(ConsoleText.BLUETOOTH_STOP_REQUEST_SENT, ConsoleTone.NEUTRAL)
+        bluetoothCommandJob = viewModelScope.launch {
+            try {
+                val action = repository.stopBluetoothAttack()
+                if (_screenState.value.connectionPhase != ConnectionPhase.ONLINE) {
+                    _screenState.update { it.copy(bluetoothStopping = false) }
+                    return@launch
+                }
+                _screenState.update { it.copy(bluetoothStopping = false) }
+                if (action.succeeded) {
+                    setNoticeText(
+                        normalizedMessageOrFallback(
+                            action.message,
+                            ConsoleText.BLUETOOTH_STOP_ACCEPTED,
+                        ),
+                        ConsoleTone.NEUTRAL,
+                    )
+                } else {
+                    setNoticeText(
+                        normalizedMessageOrFallback(
+                            action.message,
+                            ConsoleText.BLUETOOTH_STOP_REJECTED,
+                        ),
+                        ConsoleTone.DANGER,
+                    )
+                }
+                refreshBluetoothSnapshotOnce()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _screenState.update { it.copy(bluetoothStopping = false) }
+                if (_screenState.value.connectionPhase == ConnectionPhase.ONLINE) {
+                    setNoticeText(ConsoleText.BLUETOOTH_STOP_UNREACHABLE, ConsoleTone.DANGER)
+                }
+            }
+        }
+    }
+
     fun requestRestart() {
         val state = _screenState.value
         if (state.restartDialogVisible || !state.canRequestRestart()) {
@@ -283,6 +405,8 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         _screenState.update {
             it.copy(
                 restartDialogVisible = false,
+                bootDialogVisible = false,
+                bootRequestInFlight = false,
                 restartRequestInFlight = true,
             )
         }
@@ -316,6 +440,68 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun requestBoot() {
+        val state = _screenState.value
+        if (state.bootDialogVisible || !state.canRequestBoot()) {
+            return
+        }
+        _screenState.update { it.copy(bootDialogVisible = true) }
+    }
+
+    fun dismissBootDialog() {
+        _screenState.update { it.copy(bootDialogVisible = false) }
+    }
+
+    fun confirmBoot() {
+        val state = _screenState.value
+        if (!state.bootDialogVisible) {
+            return
+        }
+        if (!state.canRequestBoot()) {
+            _screenState.update { it.copy(bootDialogVisible = false) }
+            return
+        }
+        _screenState.update {
+            it.copy(
+                bootDialogVisible = false,
+                bootRequestInFlight = true,
+            )
+        }
+        setNoticeText(ConsoleText.BOOT_REQUEST_IN_FLIGHT, ConsoleTone.WARNING)
+        commandJob?.cancel()
+        commandJob = viewModelScope.launch {
+            try {
+                val action = repository.bootDevice()
+                if (_screenState.value.connectionPhase != ConnectionPhase.ONLINE) {
+                    _screenState.update { it.copy(bootRequestInFlight = false) }
+                    return@launch
+                }
+                if (!action.succeeded) {
+                    _screenState.update { it.copy(bootRequestInFlight = false) }
+                    setNoticeText(
+                        normalizedMessageOrFallback(action.message, ConsoleText.BOOT_REJECTED),
+                        ConsoleTone.DANGER,
+                    )
+                    return@launch
+                }
+                commandJob = null
+                moveToUnavailable(
+                    note = ConsoleText.BOOTLOADER_NOTE,
+                    phase = ConnectionPhase.BOOTLOADER,
+                    notice = ConsoleNotice(ConsoleText.BOOT_COMMAND_ACCEPTED_NOTICE, ConsoleTone.WARNING),
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _screenState.update { it.copy(bootRequestInFlight = false) }
+                if (_screenState.value.connectionPhase == ConnectionPhase.ONLINE) {
+                    setNoticeText(ConsoleText.BOOT_REQUEST_FAILED, ConsoleTone.DANGER)
+                    synchronizeAfterCommand()
+                }
+            }
+        }
+    }
+
     fun retryConnection() {
         val state = _screenState.value
         if (permissionRequestInFlight) {
@@ -340,6 +526,9 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         if (!keepRestarting) {
             isRestartInProgress = false
         }
+        if (state.connectionPhase == ConnectionPhase.BOOTLOADER) {
+            automaticRecoveryAttempts = 0
+        }
         val nextPhase = when {
             keepRestarting -> ConnectionPhase.RESTARTING
             hasEverBeenOnline -> ConnectionPhase.RECOVERING
@@ -355,6 +544,13 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
 
     fun onHostResumed() {
         val state = _screenState.value
+        if (
+            state.connectionPhase == ConnectionPhase.BOOTLOADER &&
+            !permissionRequestInFlight
+        ) {
+            retryConnection()
+            return
+        }
         if (
             state.connectionPhase == ConnectionPhase.PERMISSION_DENIED &&
             !permissionRequestInFlight &&
@@ -405,8 +601,13 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 loadingAccessPoints = false,
                 startingAttack = false,
                 stoppingAttack = false,
+                bluetoothStarting = false,
+                bluetoothStopping = false,
+                bluetoothError = null,
                 restartRequestInFlight = false,
                 restartDialogVisible = false,
+                bootDialogVisible = false,
+                bootRequestInFlight = false,
                 notice = null,
             )
         }
@@ -511,6 +712,8 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         connectionAttemptJob = null
         commandJob?.cancel()
         commandJob = null
+        bluetoothCommandJob?.cancel()
+        bluetoothCommandJob = null
         accessPointLoadJob?.cancel()
         accessPointLoadJob = null
         wirelessLinkManager.releaseCurrentConnection()
@@ -524,8 +727,17 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 loadingAccessPoints = false,
                 startingAttack = false,
                 stoppingAttack = false,
+                bluetoothDevices = emptyList(),
+                selectedBluetoothDevice = null,
+                bluetoothAttack = null,
+                bluetoothLoaded = false,
+                bluetoothError = null,
+                bluetoothStarting = false,
+                bluetoothStopping = false,
                 restartRequestInFlight = false,
                 restartDialogVisible = false,
+                bootDialogVisible = false,
+                bootRequestInFlight = false,
                 notice = null,
             )
         }
@@ -609,7 +821,8 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
             phase == ConnectionPhase.PROBING ||
             phase == ConnectionPhase.AWAITING_PERMISSION ||
             phase == ConnectionPhase.PERMISSION_DENIED ||
-            phase == ConnectionPhase.UNAVAILABLE
+            phase == ConnectionPhase.UNAVAILABLE ||
+            phase == ConnectionPhase.BOOTLOADER
         ) {
             return
         }
@@ -617,6 +830,9 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
     }
 
     private fun handleWirelessUnavailable() {
+        if (_screenState.value.connectionPhase == ConnectionPhase.BOOTLOADER) {
+            return
+        }
         moveToUnavailable(ConsoleText.UNAVAILABLE_NOTE)
     }
 
@@ -660,8 +876,13 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 connectionNote = readyNote,
                 startingAttack = false,
                 stoppingAttack = false,
+                bluetoothStarting = false,
+                bluetoothStopping = false,
+                bluetoothError = null,
                 restartRequestInFlight = false,
                 restartDialogVisible = false,
+                bootDialogVisible = false,
+                bootRequestInFlight = false,
                 notice = when {
                     restartCompleted -> ConsoleNotice(ConsoleText.RESTART_COMPLETED_NOTICE, ConsoleTone.ACCENT)
                     recovered -> ConsoleNotice(ConsoleText.LINK_READY_RECOVERED, ConsoleTone.ACCENT)
@@ -690,6 +911,8 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         connectionAttemptJob = null
         commandJob?.cancel()
         commandJob = null
+        bluetoothCommandJob?.cancel()
+        bluetoothCommandJob = null
         accessPointLoadJob?.cancel()
         accessPointLoadJob = null
         recoveryJob?.cancel()
@@ -705,8 +928,17 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 loadingAccessPoints = false,
                 startingAttack = false,
                 stoppingAttack = false,
+                bluetoothDevices = emptyList(),
+                selectedBluetoothDevice = null,
+                bluetoothAttack = null,
+                bluetoothLoaded = false,
+                bluetoothError = null,
+                bluetoothStarting = false,
+                bluetoothStopping = false,
                 restartRequestInFlight = false,
                 restartDialogVisible = false,
+                bootDialogVisible = false,
+                bootRequestInFlight = false,
                 notice = if (restarting) state.notice else null,
             )
         }
@@ -737,7 +969,11 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         startRecovery()
     }
 
-    private fun moveToUnavailable(note: String) {
+    private fun moveToUnavailable(
+        note: String,
+        phase: ConnectionPhase = ConnectionPhase.UNAVAILABLE,
+        notice: ConsoleNotice? = null,
+    ) {
         Log.w(DiagnosticTags.CONSOLE, "进入设备未接入状态：$note")
         isRestartInProgress = false
         automaticRecoveryAttempts = 0
@@ -757,16 +993,25 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
         resetScanTracking()
         _screenState.update { state ->
             state.copy(
-                connectionPhase = ConnectionPhase.UNAVAILABLE,
+                connectionPhase = phase,
                 connectionNote = note,
                 deviceStatus = null,
                 scanInProgress = false,
                 loadingAccessPoints = false,
                 startingAttack = false,
                 stoppingAttack = false,
+                bluetoothDevices = emptyList(),
+                selectedBluetoothDevice = null,
+                bluetoothAttack = null,
+                bluetoothLoaded = false,
+                bluetoothError = null,
+                bluetoothStarting = false,
+                bluetoothStopping = false,
                 restartRequestInFlight = false,
                 restartDialogVisible = false,
-                notice = null,
+                bootDialogVisible = false,
+                bootRequestInFlight = false,
+                notice = notice,
             )
         }
         repository.stopLogStream()
@@ -788,6 +1033,8 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 stoppingAttack = false,
                 restartRequestInFlight = false,
                 restartDialogVisible = false,
+                bootDialogVisible = false,
+                bootRequestInFlight = false,
                 notice = ConsoleNotice(ConsoleText.RESTART_COMMAND_ACCEPTED_NOTICE, ConsoleTone.WARNING),
             )
         }
@@ -810,11 +1057,83 @@ class ConsoleViewModel(application: Application) : AndroidViewModel(application)
                 delay(DeviceContract.STATUS_POLL_INTERVAL_MILLISECONDS)
             }
         }
+        startBluetoothPolling()
     }
 
     private fun stopPolling() {
         pollingJob?.cancel()
         pollingJob = null
+        bluetoothPollingJob?.cancel()
+        bluetoothPollingJob = null
+    }
+
+    private fun startBluetoothPolling() {
+        bluetoothPollingJob?.cancel()
+        bluetoothPollingJob = viewModelScope.launch {
+            while (isActive && _screenState.value.connectionPhase == ConnectionPhase.ONLINE) {
+                refreshBluetoothSnapshotOnce()
+                delay(DeviceContract.BLUETOOTH_POLL_INTERVAL_MILLISECONDS)
+            }
+        }
+    }
+
+    private suspend fun refreshBluetoothSnapshotOnce() {
+        if (_screenState.value.connectionPhase != ConnectionPhase.ONLINE) {
+            return
+        }
+        val snapshot = try {
+            repository.fetchBluetoothSnapshot()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            if (_screenState.value.connectionPhase == ConnectionPhase.ONLINE) {
+                _screenState.update { state ->
+                    if (state.bluetoothLoaded) {
+                        state
+                    } else {
+                        state.copy(bluetoothError = ConsoleText.BLUETOOTH_LIST_UNAVAILABLE)
+                    }
+                }
+            }
+            return
+        }
+        if (_screenState.value.connectionPhase != ConnectionPhase.ONLINE) {
+            return
+        }
+        val previousState = _screenState.value
+        val previousAttack = previousState.bluetoothAttack
+        val currentSelection = previousState.selectedBluetoothDevice
+        val candidateSelection = currentSelection ?: snapshot.devices.firstOrNull { device ->
+            device.address == snapshot.attack.targetAddress &&
+                device.addressType == snapshot.attack.targetAddressType
+        }
+        val matchedSelection = candidateSelection?.let { previous ->
+            snapshot.devices.firstOrNull { device ->
+                device.address == previous.address && device.addressType == previous.addressType
+            }
+        }
+        val selectionLost = currentSelection != null && matchedSelection == null
+        _screenState.update { state ->
+            state.copy(
+                bluetoothDevices = snapshot.devices,
+                selectedBluetoothDevice = matchedSelection,
+                bluetoothAttack = snapshot.attack,
+                bluetoothLoaded = true,
+                bluetoothError = null,
+            )
+        }
+        if (selectionLost) {
+            setNoticeText(ConsoleText.BLUETOOTH_TARGET_LOST, ConsoleTone.WARNING)
+        }
+        if (previousAttack?.active == true && !snapshot.attack.active) {
+            setNoticeText(
+                ConsoleText.bluetoothAttackEnded(
+                    snapshot.attack.attempts,
+                    snapshot.attack.connections,
+                ),
+                ConsoleTone.ACCENT,
+            )
+        }
     }
 
     private suspend fun synchronizeAfterCommand(): Boolean {

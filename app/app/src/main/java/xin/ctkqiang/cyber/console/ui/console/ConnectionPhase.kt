@@ -9,4 +9,5 @@ enum class ConnectionPhase {
     RECOVERING,
     RESTARTING,
     UNAVAILABLE,
+    BOOTLOADER,
 }

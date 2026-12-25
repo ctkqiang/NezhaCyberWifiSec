@@ -2,12 +2,14 @@ package xin.ctkqiang.cyber.console.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,18 +30,20 @@ fun ConsoleNoticeBar(
     val foreground = noticeForeground(notice.tone)
     val background = noticeBackground(notice.tone)
     val border = noticeBorder(notice.tone)
+    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(background, RectangleShape)
-            .border(1.dp, border, RectangleShape)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+            .background(background, shape)
+            .border(1.dp, border, shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Text(
-            text = "[ ${noticeLabel(notice.tone)} ]",
-            style = ConsoleTypography.badge,
-            color = foreground,
+        Box(
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .size(7.dp)
+                .background(foreground, RoundedCornerShape(50)),
         )
         Spacer(Modifier.width(10.dp))
         Text(
@@ -47,6 +51,12 @@ fun ConsoleNoticeBar(
             style = ConsoleTypography.notice,
             color = if (notice.tone == ConsoleTone.NEUTRAL) ConsolePalette.TextPrimary else foreground,
             modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = noticeLabel(notice.tone),
+            style = ConsoleTypography.badge,
+            color = foreground,
         )
     }
 }

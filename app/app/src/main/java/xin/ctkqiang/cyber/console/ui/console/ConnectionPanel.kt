@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -38,6 +40,7 @@ fun ConnectionPanel(
     onRetryConnection: () -> Unit,
     onOpenSystemSettings: () -> Unit,
     onRequestRestart: () -> Unit,
+    onRequestBoot: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val status = state.deviceStatus
@@ -48,10 +51,15 @@ fun ConnectionPanel(
     } else {
         ConsoleText.UNKNOWN_VALUE
     }
-    val restartButtonText = when {
+    val resetButtonText = when {
         state.restartRequestInFlight -> ConsoleText.RESTART_BUTTON_PENDING
         state.connectionPhase == ConnectionPhase.RESTARTING -> ConsoleText.RESTART_BUTTON_RUNNING
         else -> ConsoleText.RESTART_BUTTON
+    }
+    val bootButtonText = if (state.bootRequestInFlight) {
+        ConsoleText.BOOT_BUTTON_PENDING
+    } else {
+        ConsoleText.BOOT_BUTTON
     }
     val noteColor = connectionNoteColor(state.connectionPhase)
     val normalizedDeviceMessage = DeviceMessageNormalizer.normalize(status?.message.orEmpty())
@@ -63,41 +71,34 @@ fun ConnectionPanel(
         index = ConsoleText.PANEL_INDEX_LINK,
         title = ConsoleText.PANEL_TITLE_LINK,
         modifier = modifier,
-        trailing = {
-            TerminalButton(
-                text = restartButtonText,
-                onClick = onRequestRestart,
-                enabled = state.canRequestRestart(),
-                tone = TerminalButtonTone.WARNING,
-                compact = true,
-            )
-        },
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = ">",
-                style = ConsoleTypography.body,
-                color = noteColor,
+            Box(
+                modifier = Modifier
+                    .padding(top = 7.dp)
+                    .size(8.dp)
+                    .background(noteColor, RoundedCornerShape(50)),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = state.connectionNote,
-                style = ConsoleTypography.bodySmall,
+                style = ConsoleTypography.body,
                 color = noteColor,
                 modifier = Modifier.weight(1f),
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         StatusStrip(
             networkName = networkName,
             deviceAddress = deviceAddress,
             channelText = channelText,
+            modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             CapabilityItem(
                 label = ConsoleText.RAW_DEAUTH,
@@ -108,26 +109,19 @@ fun ConnectionPanel(
                 enabled = status?.activeTransmissionEnabled,
             )
         }
-        Spacer(Modifier.height(12.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(ConsolePalette.Border),
-        )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(14.dp))
         Text(
             text = ConsoleText.DEVICE_MESSAGE,
             style = ConsoleTypography.label,
             color = ConsolePalette.TextMuted,
         )
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(6.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(ConsolePalette.Field, RectangleShape)
-                .border(1.dp, ConsolePalette.Border, RectangleShape)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .background(ConsolePalette.Field, RoundedCornerShape(12.dp))
+                .border(1.dp, ConsolePalette.Border, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
         ) {
             Text(
                 text = messageText,
@@ -136,11 +130,45 @@ fun ConnectionPanel(
             )
         }
         if (connectionAllowsRetry(state.connectionPhase)) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             ConnectionActions(
                 phase = state.connectionPhase,
                 onRetryConnection = onRetryConnection,
                 onOpenSystemSettings = onOpenSystemSettings,
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(thickness = 1.dp, color = ConsolePalette.Border)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = ConsoleText.DEVICE_ACTIONS_TITLE,
+            style = ConsoleTypography.valueStrong,
+            color = ConsolePalette.TextPrimary,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = ConsoleText.DEVICE_ACTIONS_BODY,
+            style = ConsoleTypography.helper,
+            color = ConsolePalette.TextMuted,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TerminalButton(
+                text = resetButtonText,
+                onClick = onRequestRestart,
+                enabled = state.canRequestRestart(),
+                tone = TerminalButtonTone.SECONDARY,
+                modifier = Modifier.weight(1f),
+            )
+            TerminalButton(
+                text = bootButtonText,
+                onClick = onRequestBoot,
+                enabled = state.canRequestBoot(),
+                tone = TerminalButtonTone.WARNING,
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -156,7 +184,7 @@ private fun CapabilityItem(
     when (enabled) {
         true -> {
             valueText = ConsoleText.ENABLED
-            valueColor = ConsolePalette.Accent
+            valueColor = ConsolePalette.Success
         }
         false -> {
             valueText = ConsoleText.DISABLED
@@ -167,11 +195,16 @@ private fun CapabilityItem(
             valueColor = ConsolePalette.TextMuted
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier
+            .background(ConsolePalette.SurfaceRaised, RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             modifier = Modifier
                 .size(6.dp)
-                .background(valueColor, RectangleShape),
+                .background(valueColor, RoundedCornerShape(50)),
         )
         Spacer(Modifier.width(6.dp))
         Text(
@@ -182,7 +215,7 @@ private fun CapabilityItem(
         Spacer(Modifier.width(6.dp))
         Text(
             text = valueText,
-            style = ConsoleTypography.buttonSmall,
+            style = ConsoleTypography.badge,
             color = valueColor,
         )
     }
@@ -197,7 +230,7 @@ private fun ConnectionActions(
 ) {
     val retryLabel = when (phase) {
         ConnectionPhase.PERMISSION_DENIED -> ConsoleText.REQUEST_PERMISSION_AGAIN
-        ConnectionPhase.UNAVAILABLE -> ConsoleText.RETRY_CONNECTION
+        ConnectionPhase.UNAVAILABLE, ConnectionPhase.BOOTLOADER -> ConsoleText.RETRY_CONNECTION
         else -> ConsoleText.RETRY_NOW
     }
     FlowRow(
@@ -208,7 +241,11 @@ private fun ConnectionActions(
         TerminalButton(
             text = retryLabel,
             onClick = onRetryConnection,
-            tone = if (phase == ConnectionPhase.PERMISSION_DENIED || phase == ConnectionPhase.UNAVAILABLE) {
+            tone = if (
+                phase == ConnectionPhase.PERMISSION_DENIED ||
+                phase == ConnectionPhase.UNAVAILABLE ||
+                phase == ConnectionPhase.BOOTLOADER
+            ) {
                 TerminalButtonTone.PRIMARY
             } else {
                 TerminalButtonTone.SECONDARY

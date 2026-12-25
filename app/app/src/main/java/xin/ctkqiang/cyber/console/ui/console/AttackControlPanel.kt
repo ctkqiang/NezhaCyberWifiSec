@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -121,12 +121,13 @@ fun AttackControlPanel(
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.Top) {
-            Text(
-                text = ">",
-                style = ConsoleTypography.helper,
-                color = hint.second,
+            Box(
+                modifier = Modifier
+                    .padding(top = 7.dp)
+                    .size(6.dp)
+                    .background(hint.second, RoundedCornerShape(50)),
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Text(
                 text = hint.first,
                 style = ConsoleTypography.helper,
@@ -146,8 +147,8 @@ private fun TargetPreview(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ConsolePalette.Field, RectangleShape)
-            .border(1.dp, ConsolePalette.Border, RectangleShape)
+            .background(ConsolePalette.Field, RoundedCornerShape(16.dp))
+            .border(1.dp, ConsolePalette.Border, RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
         if (selectedAccessPoint != null) {
@@ -238,15 +239,15 @@ private fun LiveAttackMonitor(status: DeviceStatus) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ConsolePalette.WarningSurface, RectangleShape)
-            .border(1.dp, ConsolePalette.WarningBorder, RectangleShape)
+            .background(ConsolePalette.WarningSurface, RoundedCornerShape(16.dp))
+            .border(1.dp, ConsolePalette.WarningBorder, RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .size(6.dp)
-                    .background(ConsolePalette.Warning, RectangleShape),
+                    .background(ConsolePalette.Warning, RoundedCornerShape(16.dp)),
             )
             Spacer(Modifier.width(7.dp))
             Text(
@@ -361,6 +362,11 @@ private fun attackHint(state: ConsoleUiState): Pair<String, Color> {
     return when {
         state.connectionPhase != ConnectionPhase.ONLINE || status == null -> {
             ConsoleText.HINT_OFFLINE to ConsolePalette.TextMuted
+        }
+        state.bluetoothAttack?.active == true ||
+            state.bluetoothStarting ||
+            state.bluetoothStopping -> {
+            ConsoleText.HINT_BLE_ACTIVE to ConsolePalette.Warning
         }
         state.startingAttack || state.stoppingAttack || state.restartRequestInFlight -> {
             ConsoleText.HINT_BUSY to ConsolePalette.Warning

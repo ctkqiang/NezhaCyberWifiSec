@@ -4,17 +4,24 @@ fun ConsoleUiState.canScanAccessPoints(): Boolean {
     val status = deviceStatus ?: return false
     return connectionPhase == ConnectionPhase.ONLINE &&
         !status.attackActive &&
+        bluetoothAttack?.active != true &&
+        !bluetoothStarting &&
+        !bluetoothStopping &&
         !scanInProgress &&
         !loadingAccessPoints &&
         !startingAttack &&
         !stoppingAttack &&
-        !restartRequestInFlight
+        !restartRequestInFlight &&
+        !bootRequestInFlight
 }
 
 fun ConsoleUiState.canSelectAccessPoint(): Boolean {
     val status = deviceStatus ?: return false
     return connectionPhase == ConnectionPhase.ONLINE &&
         !status.attackActive &&
+        bluetoothAttack?.active != true &&
+        !bluetoothStarting &&
+        !bluetoothStopping &&
         !scanInProgress &&
         !loadingAccessPoints &&
         !startingAttack &&
@@ -31,6 +38,9 @@ fun ConsoleUiState.canStartAttack(): Boolean {
     }
     return connectionPhase == ConnectionPhase.ONLINE &&
         !status.attackActive &&
+        bluetoothAttack?.active != true &&
+        !bluetoothStarting &&
+        !bluetoothStopping &&
         !scanInProgress &&
         !loadingAccessPoints &&
         !startingAttack &&
@@ -54,6 +64,8 @@ fun ConsoleUiState.canStopAttack(): Boolean {
 fun ConsoleUiState.canRequestRestart(): Boolean {
     deviceStatus ?: return false
     return connectionPhase == ConnectionPhase.ONLINE &&
+        !bluetoothStarting &&
+        !bluetoothStopping &&
         !scanInProgress &&
         !loadingAccessPoints &&
         !startingAttack &&
@@ -61,10 +73,65 @@ fun ConsoleUiState.canRequestRestart(): Boolean {
         !restartRequestInFlight
 }
 
+fun ConsoleUiState.canRequestBoot(): Boolean {
+    deviceStatus ?: return false
+    return connectionPhase == ConnectionPhase.ONLINE &&
+        !bluetoothStarting &&
+        !bluetoothStopping &&
+        !scanInProgress &&
+        !loadingAccessPoints &&
+        !startingAttack &&
+        !stoppingAttack &&
+        !restartRequestInFlight &&
+        !bootRequestInFlight
+}
+
 fun ConsoleUiState.isAttackInputLocked(): Boolean {
     val status = deviceStatus
     return startingAttack ||
         stoppingAttack ||
         status?.attackActive == true ||
+        restartRequestInFlight
+}
+
+fun ConsoleUiState.canSelectBluetoothDevice(): Boolean {
+    return connectionPhase == ConnectionPhase.ONLINE &&
+        bluetoothAttack?.active != true &&
+        !bluetoothStarting &&
+        !bluetoothStopping &&
+        !restartRequestInFlight
+}
+
+fun ConsoleUiState.canStartBluetoothAttack(): Boolean {
+    val target = selectedBluetoothDevice ?: return false
+    val targetStillListed = bluetoothDevices.any { device ->
+        device.address == target.address && device.addressType == target.addressType
+    }
+    return connectionPhase == ConnectionPhase.ONLINE &&
+        targetStillListed &&
+        deviceStatus != null &&
+        deviceStatus.attackActive != true &&
+        !scanInProgress &&
+        !loadingAccessPoints &&
+        !startingAttack &&
+        !stoppingAttack &&
+        bluetoothAttack?.active != true &&
+        !bluetoothStarting &&
+        !bluetoothStopping &&
+        !restartRequestInFlight
+}
+
+fun ConsoleUiState.canStopBluetoothAttack(): Boolean {
+    return connectionPhase == ConnectionPhase.ONLINE &&
+        bluetoothAttack?.active == true &&
+        !bluetoothStarting &&
+        !bluetoothStopping &&
+        !restartRequestInFlight
+}
+
+fun ConsoleUiState.isBluetoothInputLocked(): Boolean {
+    return bluetoothAttack?.active == true ||
+        bluetoothStarting ||
+        bluetoothStopping ||
         restartRequestInFlight
 }

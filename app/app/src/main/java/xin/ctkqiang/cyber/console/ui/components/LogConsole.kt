@@ -195,12 +195,6 @@ private fun LogEmptyState(message: String) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "> _",
-                style = ConsoleTypography.body,
-                color = ConsolePalette.AccentDim,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
                 text = message,
                 style = ConsoleTypography.bodySmall,
                 color = ConsolePalette.TextSecondary,

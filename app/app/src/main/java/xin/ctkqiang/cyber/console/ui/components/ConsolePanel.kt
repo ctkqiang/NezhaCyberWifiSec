@@ -9,9 +9,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,35 +28,29 @@ fun ConsolePanelHeader(
     modifier: Modifier = Modifier,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 34.dp)
-                .padding(start = 14.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(text = index, style = ConsoleTypography.panelIndex, color = ConsolePalette.Accent)
-            Spacer(Modifier.width(10.dp))
-            Text(text = title, style = ConsoleTypography.panelTitle, color = ConsolePalette.TextPrimary)
-            Spacer(Modifier.width(10.dp))
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(1.dp)
-                    .background(ConsolePalette.Border),
-            )
-            if (trailing != null) {
-                Spacer(Modifier.width(10.dp))
-                trailing()
-            }
-        }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(ConsolePalette.Border),
+                .width(4.dp)
+                .height(20.dp)
+                .background(ConsolePalette.Accent, RoundedCornerShape(50)),
         )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = title,
+            style = ConsoleTypography.panelTitle,
+            color = ConsolePalette.TextPrimary,
+        )
+        Spacer(Modifier.weight(1f))
+        if (trailing != null) {
+            Spacer(Modifier.width(10.dp))
+            trailing()
+        }
     }
 }
 
@@ -77,7 +72,8 @@ fun ConsolePanel(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(horizontal = 18.dp)
+                    .padding(top = 6.dp, bottom = 18.dp),
                 content = content,
             )
         }
