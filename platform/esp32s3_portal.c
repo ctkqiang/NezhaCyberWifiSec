@@ -504,8 +504,6 @@ static bool nz_portal_switch_channel(uint8_t channel) {
         return true;
     }
 
-    (void) esp_wifi_deauth_sta(0);
-    vTaskDelay(pdMS_TO_TICKS(60));
     result = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
     if (result == ESP_OK && esp_wifi_get_channel(&primary_channel, &secondary_channel) == ESP_OK &&
         primary_channel == channel) {
@@ -523,10 +521,22 @@ static bool nz_portal_switch_channel(uint8_t channel) {
             }
         }
     }
+    if (!changed) {
+        ESP_LOGW(TAG, "信道 %u 无法通过 CSA 切换，回退为主动断开已连接终端", (unsigned) channel);
+        (void) esp_wifi_deauth_sta(0);
+        vTaskDelay(pdMS_TO_TICKS(60));
+        result = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+        if (result == ESP_OK &&
+            esp_wifi_get_channel(&primary_channel, &secondary_channel) == ESP_OK &&
+            primary_channel == channel) {
+            changed = true;
+        }
+    }
     if (changed) {
         nz_portal_lock();
         s_portal.current_channel = channel;
         nz_portal_unlock();
+        ESP_LOGI(TAG, "已切换到目标信道 %u", (unsigned) channel);
     }
     return changed;
 }
