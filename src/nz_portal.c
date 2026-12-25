@@ -250,6 +250,7 @@ size_t nz_portal_format_status_json(const nz_portal_t *portal,
     char escaped_attack_ssid[NZ_PORTAL_SSID_MAX_LENGTH * 6u + 1u];
     char bssid_text[NZ_MAC_TEXT_LENGTH + 1u];
     char station_text[NZ_MAC_TEXT_LENGTH + 1u];
+    nz_mac_address_t broadcast_address;
     const nz_mac_address_t *station_address;
     uint32_t seconds_left = 0;
     size_t used = 0;
@@ -272,8 +273,8 @@ size_t nz_portal_format_status_json(const nz_portal_t *portal,
                               sizeof(escaped_attack_ssid),
                               portal->attack.ssid);
     } else {
-        nz_mac_address_t broadcast = nz_portal_broadcast_address();
-        station_address = &broadcast;
+        broadcast_address = nz_portal_broadcast_address();
+        station_address = &broadcast_address;
         bssid_text[0] = '\0';
         escaped_attack_ssid[0] = '\0';
     }
