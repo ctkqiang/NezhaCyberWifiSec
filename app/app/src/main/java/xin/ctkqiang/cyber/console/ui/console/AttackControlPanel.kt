@@ -386,6 +386,15 @@ private fun attackHint(state: ConsoleUiState): Pair<String, Color> {
         state.clientAddressError != null -> {
             ConsoleText.HINT_INVALID_ADDRESS to ConsolePalette.Warning
         }
+        state.selectedAccessPoint.channel != status.channel -> {
+            val ready = if (addressedClient.isNotEmpty()) {
+                ConsoleText.readyToStartUnicast(state.durationSeconds, addressedClient)
+            } else {
+                ConsoleText.readyToStartBroadcast(state.durationSeconds)
+            }
+            val target = state.selectedAccessPoint
+            "$ready ${ConsoleText.channelSwitchWarning(target.channel, status.channel)}" to ConsolePalette.Warning
+        }
         addressedClient.isNotEmpty() -> {
             ConsoleText.readyToStartUnicast(state.durationSeconds, addressedClient) to ConsolePalette.Accent
         }
