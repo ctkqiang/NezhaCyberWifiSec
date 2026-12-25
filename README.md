@@ -1,52 +1,74 @@
 # 哪吒网络安全
 
-**把一块 ESP32-S3 变成完整的无线安全实验终端。**
+<p align="center">
+  <img src="assets/logo.png" alt="哪吒网络安全" width="160">
+</p>
 
-`ESP32-S3 N16R8` · `ESP-IDF 5.5.4` · `C11` · `Jetpack Compose` · `Android 10+`
+<p align="center">
+  <code>ESP32-S3 N16R8</code> · <code>ESP-IDF 5.5.4</code> · <code>C11</code> · <code>Jetpack Compose</code> · <code>Android 10+</code>
+</p>
 
-哪吒网络安全（项目名 `NezhaCyberWifiSec`）运行在 ESP32-S3 N16R8 上。设备上电后创建开放热点 `NezhaCyber`（`192.168.4.1`），并提供中文 Web 门户、串口终端与原生 Android 红队操作台。你可以扫描附近 2.4 GHz 无线网络、选择目标发起反认证测试，扫描 BLE 广播并发起连接压制，同时在电脑或手机上查看实时设备日志。
+<p align="center">
+  <a href="https://github.com/ctkqiang/NezhaCyberWifiSec"><img src="https://img.shields.io/badge/GitHub-NezhaCyberWifiSec-181717?logo=github&logoColor=white" alt="GitHub"></a>
+  <a href="docs/index.html"><img src="https://img.shields.io/badge/docs-interface%20showcase-d6b16c" alt="docs"></a>
+  <img src="https://img.shields.io/badge/ESP--IDF-5.5.4-2f6f5e" alt="ESP-IDF">
+  <img src="https://img.shields.io/badge/tests-1053%20passed-brightgreen" alt="tests">
+</p>
 
-> 请在已取得书面授权、与外界隔离的实验环境中使用。
+`哪吒网络安全` 是运行在 **ESP32-S3 N16R8** 上的本地无线安全实验终端：开放热点、中文 Web 门户、串口终端与原生 Android 红队操作台，全部围绕一块本地设备完成。
+
+- **一块板，三端操作台**：`make monitor` 串口终端、浏览器 Web 门户和原生 Android 客户端共享同一套 JSON 接口与实时日志流。
+- **完整的 WLAN 链路**：扫描附近 2.4 GHz 接入点，查看网络名称、接入点地址、信道、信号强度与加密状态；选择目标后发起广播或定向反认证。
+- **BLE 侦察与连接压制**：低占空比被动扫描附近 BLE 广播，选择可连接设备发起 5 / 15 / 30 / 60 秒连接压力，实时显示尝试次数、成功连接次数与剩余时间。
+- **能看见的过程**：固件捕获的 ESP-IDF 日志通过 `/ws/logs` 推到 Web 与 Android 两端，支持历史回放、自动滚动、暂停、清空与断线重连。
+- **设备控制**：两端均提供热重启、复位与 BOOT 下载模式操作；板载 WS2812 状态灯同步反馈空闲、扫描、发送与错误状态。
+- **本地优先**：设备本身提供全部控制接口与中文界面；串口、浏览器和 Android 终端都是第一等入口。
+
+> ⚠️ 仅可用于已取得**书面授权**、与外界隔离的实验环境。扫描、反认证与 BLE 连接压制会发出真实无线流量；使用前请确认授权范围与目标。
+
+---
 
 ## 界面
 
-### 串口终端
+<p align="center">
+  <a href="docs/screenshots/terminal.png"><img src="docs/screenshots/terminal.png" alt="哪吒网络安全串口终端界面（日志已脱敏）" width="880"></a>
+</p>
 
-`make monitor` 直接输出设备事件流：启动、热点、扫描、信道切换、反认证、BLE 与日志客户端接入。不用打开浏览器，也能在实验台前确认设备当前状态。
+<p align="center">
+  <sub><code>make monitor</code> · 串口终端：启动、热点、扫描、信道切换与反认证事件流（日志已脱敏，点击看大图）</sub>
+</p>
 
-![哪吒网络安全串口终端界面（日志已脱敏）](docs/screenshots/terminal.png)
+<br/>
 
-### Web 门户
+<p align="center">
+  <a href="docs/screenshots/portal.png"><img src="docs/screenshots/portal.png" alt="哪吒网络安全中文 Web 门户（扫描结果已脱敏）" width="880"></a>
+</p>
 
-浏览器访问 `http://192.168.4.1/`。目标发现、反认证控制、BLE 连接压制与实时日志集中在同一个中文控制台中，适合在电脑上操作和观察完整实验过程。
+<p align="center">
+  <sub><code>http://192.168.4.1/</code> · Web 门户：目标发现、反认证控制、BLE 连接压制与实时日志（扫描结果已脱敏）</sub>
+</p>
 
-![哪吒网络安全中文 Web 门户（扫描结果已脱敏）](docs/screenshots/portal.png)
+<br/>
 
-### Android 终端
+<p align="center">
+  <a href="docs/screenshots/android.png"><img src="docs/screenshots/android.png" alt="哪吒网络安全 Android 客户端（扫描与 BLE 数量已脱敏）" width="340"></a>
+</p>
 
-原生 Jetpack Compose 客户端采用深炭黑、琥珀金与红绿状态色的红队操作台风格：顶部命令标签、链路遥测条、编号章节和等宽字体，覆盖完整的 WLAN、BLE、日志与设备控制流程。
+<p align="center">
+  <sub><code>xin.ctkqiang.cyber.console</code> · Android 终端：红队操作台、链路遥测与实时日志（数量已脱敏）</sub>
+</p>
 
-<img src="docs/screenshots/android.png" alt="哪吒网络安全 Android 客户端（扫描与 BLE 数量已脱敏）" width="340">
+> 截图中的 SSID、BSSID、BLE 地址、MAC 地址与扫描结果均已脱敏。完整展示页见 [`docs/index.html`](docs/index.html)。
 
-> 截图中的 SSID、BSSID、BLE 地址、MAC 地址与扫描结果均已脱敏。完整展示页：[docs/index.html](docs/index.html)。
-
-## 核心能力
-
-- **目标发现**：扫描附近 2.4 GHz 接入点，列出网络名称、接入点地址、信道、信号强度与加密状态。
-- **反认证测试**：对全部终端广播，或填写单个终端地址定向发送。支持 5 / 15 / 30 / 60 秒持续时间、立即停止、倒计时与成功/失败帧计数；目标信道与设备当前信道不同时，设备会自动切换到目标信道。
-- **BLE 扫描**：低占空比被动扫描附近 BLE 广播，记录设备地址、地址类型、名称与 RSSI，并在日志客户端接入时输出设备快照。
-- **BLE 连接压制**：在 Web 门户或 Android 应用中选择可连接设备，发起 5 / 15 / 30 / 60 秒连接压制；实时显示尝试次数、成功连接次数与剩余时间，结束时自动恢复 BLE 扫描。
-- **实时日志**：固件捕获 ESP-IDF 日志，通过 `/ws/logs` 推送到 Web 门户与 Android 终端；支持历史回放、自动滚动、暂停、清空与断线重连。
-- **设备控制**：两端均提供热重启、复位与 BOOT 下载模式操作，复位后自动恢复连接；板载 WS2812 状态灯同步反馈任务状态。
-- **三端协同**：串口终端、Web 门户与 Android 终端共享同一套 JSON 控制接口和日志流，状态、计数与结果保持一致。
+---
 
 ## 快速开始
 
-### 1. 烧录固件
+### 烧录固件
 
 ```bash
 make flash        # 构建并烧录完整固件；自动探测串口
-make monitor      # 可选：打开串口终端
+make monitor      # 打开串口终端，实时查看设备日志
 ```
 
 需要指定串口时：
@@ -55,13 +77,13 @@ make monitor      # 可选：打开串口终端
 make flash PORT=/dev/cu.usbmodemXXXX
 ```
 
-### 2. 打开 Web 门户
+### 打开 Web 门户
 
 1. 连接开放热点 **NezhaCyber**；若系统提示“无互联网”，选择保持连接。
 2. 浏览器访问 `http://192.168.4.1/`。
 3. 在「目标发现」点击 **扫描附近网络**，选择目标，按需填写终端地址与持续时间，然后点击 **开始反认证**；需要 BLE 测试时切换到「蓝牙连接压制」。
 
-### 3. 安装 Android 终端
+### 安装 Android 终端
 
 在仓库根目录执行：
 
@@ -78,6 +100,54 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 也可以在 Android Studio 中打开 `app/` 运行。应用包名为 `xin.ctkqiang.cyber.console`。首次连接需要允许“附近的设备”与“位置信息”权限，并在 Android 系统的无线网络确认窗口中选择连接 `NezhaCyber`；连接成功后自动开始扫描附近接入点，切换目标或设备重启后会自动重新请求接入。
+
+---
+
+## 核心能力
+
+### WLAN 与反认证
+
+- 扫描附近 2.4 GHz 接入点，展示网络名称、接入点地址、信道、信号强度与加密状态。
+- 选择目标后可以广播给全部终端，或填写单个终端地址定向发送。
+- 支持 5 / 15 / 30 / 60 秒持续时间、立即停止、倒计时、成功帧数与失败帧数。
+- 目标信道与设备当前信道不同时，自动切换到目标信道。
+- 目标结果与实时状态同步显示在 Web 门户、Android 终端和串口日志中。
+
+### BLE 扫描与连接压制
+
+- ESP32-S3 的 BLE 控制器以低占空比持续被动扫描附近设备，记录设备地址、地址类型、名称与 RSSI。
+- 日志客户端接入时输出当前 BLE 设备快照；扫描状态与最近设备数量同步到两端界面。
+- 选择可连接广播设备后发起 5 / 15 / 30 / 60 秒连接压制，实时显示尝试次数、成功连接次数与剩余时间。
+- 压制期间暂停 BLE 扫描，结束后自动恢复。
+
+### 实时日志与设备控制
+
+- 固件捕获 ESP-IDF 日志，通过 `/ws/logs` WebSocket 推送；支持历史回放、自动滚动、暂停、清空与断线重连。
+- 串口终端、Web 门户与 Android 终端共享日志流，方便对照界面状态与设备事件。
+- 两端均提供热重启、复位与 BOOT 下载模式；复位后自动恢复连接。
+- 板载 WS2812 状态灯用颜色与呼吸/闪烁节奏表示空闲、扫描、反认证与错误状态。
+
+---
+
+## 本机接口
+
+固件在 `80` 端口提供 JSON 控制接口，`/ws/logs` 提供按行分隔的实时日志流：
+
+| 接口 | 说明 |
+|---|---|
+| `/api/status` | 设备状态、当前信道、反认证与 BLE 状态、消息 |
+| `/api/aps` | 最近一次扫描的接入点结果 |
+| `/api/scan` | 触发附近 2.4 GHz 接入点扫描 |
+| `/api/start` / `/api/stop` | 开始 / 停止反认证 |
+| `/api/ble` | BLE 设备列表与连接压制状态 |
+| `/api/ble/start` / `/api/ble/stop` | 开始 / 停止 BLE 连接压制 |
+| `/api/restart` | 热重启设备 |
+| `/api/boot` | 重启进入 ROM 下载模式 |
+| `/ws/logs` | 历史日志 + 实时日志流 |
+
+Web 门户与 Android 终端调用同一套接口；串口日志输出与设备本身保持同源。
+
+---
 
 ## 构建与配置
 
@@ -102,7 +172,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - `NZ_PORTAL_AP_CHANNEL`：门户初始信道，默认 `1`
 - `NZ_STATUS_LED_GPIO`、`NZ_STATUS_LED_COUNT`、`NZ_STATUS_LED_BRIGHTNESS`：WS2812 状态灯参数，默认 GPIO48、16 颗、亮度 32
 
-状态灯在空闲时为蓝青色呼吸，扫描时为黄色闪烁，反认证与 BLE 连接压制时为红色快闪，错误时为红色常亮。
+---
 
 ## 技术构成
 
@@ -114,11 +184,47 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | Android 终端 | Kotlin、Jetpack Compose、OkHttp、Android 10+ | `app/` |
 | BLE | ESP-IDF NimBLE、观察者 + Central 角色 | `platform/esp32s3_bluetooth_log.c` |
 | 文档展示 | HTML + CSS + 原生 JavaScript（shadcn 风格） | `docs/index.html` |
-| 宿主机测试 | C11 自测 | `tests/` |
+| 宿主测试 | C11 自测 | `tests/` |
 
-固件在 `80` 端口提供 JSON 控制接口：`/api/status`、`/api/aps`、`/api/scan`、`/api/start`、`/api/stop`、`/api/restart`、`/api/boot`、`/api/ble`、`/api/ble/start`、`/api/ble/stop`；`/ws/logs` 提供按行分隔的实时日志流。Web 门户与 Android 终端共享这套接口。
+### 目录结构
+
+```text
+NezhaCyberWifiSec/
+├── platform/                # ESP32-S3 适配：门户、BLE、原始帧、日志流
+├── src/                     # 纯 C11 核心协议、反认证引擎与门户 HTML
+├── include/                 # 公共头文件与项目配置
+├── tests/                   # 宿主 C11 自测
+├── app/                     # Android 客户端（Kotlin / Jetpack Compose）
+├── docs/                    # HTML/CSS 界面展示页与脱敏截图
+├── assets/                  # README logo 与捐赠二维码
+├── scripts/                 # 构建、刷写与工具脚本
+└── makefile                 # 构建、刷写、测试与安装入口
+```
+
+---
 
 ## 文档
 
-- [界面展示页](docs/index.html)：三种界面、能力、结构与快速开始；打开 HTML 即可预览。
+- [界面展示页](docs/index.html)：三种界面、能力、结构与快速开始；打开 HTML 即可预览，或 `python3 -m http.server 8000 --directory docs`。
 - [Android 客户端说明](app/README.md)：功能、系统无线接入流程、构建方式与代码结构。
+
+---
+
+<div align="center">
+
+<h2>支持</h2>
+
+<p>如果您觉得本项目对您有帮助，欢迎请我喝杯咖啡</p>
+<p><sub>您的支持是我持续维护和改进的动力</sub></p>
+
+<br/>
+
+<strong>微信扫码捐赠</strong><br/><br/>
+<img src="assets/wechat-donation.png" alt="微信扫码捐赠" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" />
+
+<br/>
+<br/>
+
+<sub>© 哪吒网络安全 · 仅限已授权目标使用</sub>
+
+</div>

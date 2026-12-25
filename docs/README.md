@@ -6,6 +6,7 @@
 - `styles.css`：深色视觉系统、响应式布局与标签页样式
 - `app.js`：界面标签切换与命令复制
 - `screenshots/`：已脱敏的界面截图
+- `../assets/`：README logo 与支持区微信捐赠二维码
 
 ## 预览
 
@@ -16,6 +17,10 @@ python3 -m http.server 8000 --directory docs
 ```
 
 然后访问 `http://localhost:8000/`。
+
+## 支持区
+
+页面底部展示微信捐赠二维码；README 顶部使用 `assets/logo.png`，支持块与 README 使用同一张二维码。
 
 ## 脱敏说明
 
