@@ -30,6 +30,8 @@ sdkconfig.*
 .env.*
 *.pem
 *.key
+*.keystore
+*.jks
 *.p12
 *.crt
 

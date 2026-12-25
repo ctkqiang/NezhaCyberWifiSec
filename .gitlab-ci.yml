@@ -1,0 +1,131 @@
+# 哪吒网络安全 CI/CD
+# - MR / 默认分支：运行宿主 C11 自测。
+# - vMAJOR.MINOR.PATCH tag：构建 ESP32-S3 C 固件与 Android APK，
+#   上传产物，并创建带下载链接的 GitLab Release。
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+stages:
+  - test
+  - build
+  - package
+  - release
+
+default:
+  interruptible: true
+
+variables:
+  RELEASE_TAG: "$CI_COMMIT_TAG"
+  DEBIAN_FRONTEND: "noninteractive"
+
+.only-release-tag:
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+
+host_tests:
+  stage: test
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq build-essential cmake
+  script:
+    - bash scripts/ci/test_host.sh
+
+build_firmware:
+  extends: .only-release-tag
+  stage: build
+  image:
+    name: espressif/idf:v5.5.4
+    entrypoint: [""]
+  timeout: 45m
+  script:
+    - bash scripts/ci/build_firmware.sh "${CI_COMMIT_TAG}"
+  artifacts:
+    expire_in: never
+    paths:
+      - dist/*.bin
+
+build_android:
+  extends: .only-release-tag
+  stage: build
+  image:
+    name: ghcr.io/cirruslabs/android-sdk:34
+    entrypoint: [""]
+  timeout: 30m
+  before_script:
+    - |
+      if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+        printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "${CI_PROJECT_DIR}/release.keystore"
+        export ANDROID_KEYSTORE_PATH="${CI_PROJECT_DIR}/release.keystore"
+      fi
+  script:
+    - bash scripts/ci/build_android.sh "${CI_COMMIT_TAG}"
+  artifacts:
+    expire_in: never
+    paths:
+      - dist/*.apk
+
+checksums:
+  extends: .only-release-tag
+  stage: package
+  image: ubuntu:24.04
+  needs:
+    - job: build_firmware
+      artifacts: true
+    - job: build_android
+      artifacts: true
+  script:
+    - bash scripts/ci/checksums.sh "${CI_COMMIT_TAG}" dist
+  artifacts:
+    expire_in: never
+    paths:
+      - dist/*-sha256sums.txt
+
+release:
+  extends: .only-release-tag
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs:
+    - job: checksums
+      artifacts: true
+  script:
+    - echo "Creating GitLab Release ${CI_COMMIT_TAG}"
+  release:
+    tag_name: "$CI_COMMIT_TAG"
+    name: "哪吒网络安全 $CI_COMMIT_TAG"
+    description: |
+      ## 哪吒网络安全 $CI_COMMIT_TAG
+
+      本次发布包含 ESP32-S3 C 固件与 Android 客户端。
+
+      | 文件 | 说明 |
+      | --- | --- |
+      | `NezhaCyberWifiSec-${CI_COMMIT_TAG}-full-flash.bin` | ESP32-S3 完整刷写镜像，从 `0x0` 写入 |
+      | `NezhaCyberWifiSec-${CI_COMMIT_TAG}-firmware.bin` | 应用固件，从 `0x10000` 写入 |
+      | `NezhaCyberWifiSec-${CI_COMMIT_TAG}-android.apk` | Android 10+ 客户端 |
+      | `NezhaCyberWifiSec-${CI_COMMIT_TAG}-sha256sums.txt` | SHA-256 校验和 |
+
+      ```bash
+      esptool.py --chip esp32s3 write_flash 0x0 NezhaCyberWifiSec-${CI_COMMIT_TAG}-full-flash.bin
+      adb install -r NezhaCyberWifiSec-${CI_COMMIT_TAG}-android.apk
+      ```
+
+      截图、功能说明与刷写步骤见 [README](${CI_PROJECT_URL}/-/blob/${CI_COMMIT_TAG}/README.md)。
+    assets:
+      links:
+        - name: "C 固件 · NezhaCyberWifiSec-${CI_COMMIT_TAG}-firmware.bin"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/dist/NezhaCyberWifiSec-${CI_COMMIT_TAG}-firmware.bin?job=build_firmware"
+          link_type: other
+        - name: "完整刷写镜像 · NezhaCyberWifiSec-${CI_COMMIT_TAG}-full-flash.bin"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/dist/NezhaCyberWifiSec-${CI_COMMIT_TAG}-full-flash.bin?job=build_firmware"
+          link_type: other
+        - name: "Android APK · NezhaCyberWifiSec-${CI_COMMIT_TAG}-android.apk"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/dist/NezhaCyberWifiSec-${CI_COMMIT_TAG}-android.apk?job=build_android"
+          link_type: package
+        - name: "SHA-256 校验和 · NezhaCyberWifiSec-${CI_COMMIT_TAG}-sha256sums.txt"
+          url: "${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/dist/NezhaCyberWifiSec-${CI_COMMIT_TAG}-sha256sums.txt?job=checksums"
+          link_type: other

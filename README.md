@@ -190,6 +190,8 @@ Web 门户与 Android 终端调用同一套接口；串口日志输出与设备�
 
 ```text
 NezhaCyberWifiSec/
+├── .github/workflows/       # GitHub Actions：C 固件、Android APK 与 Release
+├── .gitlab-ci.yml           # GitLab CI/CD：测试、构建与 GitLab Release
 ├── platform/                # ESP32-S3 适配：门户、BLE、原始帧、日志流
 ├── src/                     # 纯 C11 核心协议、反认证引擎与门户 HTML
 ├── include/                 # 公共头文件与项目配置
@@ -207,6 +209,39 @@ NezhaCyberWifiSec/
 
 - [界面展示页](docs/index.html)：三种界面、能力、结构与快速开始；打开 HTML 即可预览，或 `python3 -m http.server 8000 --directory docs`。
 - [Android 客户端说明](app/README.md)：功能、系统无线接入流程、构建方式与代码结构。
+
+---
+
+## 发布
+
+推送 `vMAJOR.MINOR.PATCH` tag 会触发两条发布流水线，分别创建 GitHub Release 与 GitLab Release：
+
+| 平台 | 配置 | 发布结果 |
+|---|---|---|
+| GitHub Actions | [`.github/workflows/release.yml`](.github/workflows/release.yml) | GitHub Release |
+| GitLab CI/CD | [`.gitlab-ci.yml`](.gitlab-ci.yml) | GitLab Release |
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+git push gitlab v1.0.0
+```
+
+流水线会先编译并运行宿主 C11 自测，再在 ESP-IDF 5.5.4 容器中构建 C 固件、在 Android SDK 34 环境中构建 release APK，最后生成校验和并发布。GitHub Actions 也可以在 Actions 页面通过 `workflow_dispatch` 指定一个已有 tag 手动发布。
+
+如需为 APK 使用自己的签名证书，在 GitHub Secrets 或 GitLab CI/CD Variables 中设置 `ANDROID_KEYSTORE_BASE64`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 与 `ANDROID_KEY_PASSWORD`；未设置时使用 Android 调试证书签名。
+
+| 发布资产 | 用途 |
+|---|---|
+| `NezhaCyberWifiSec-vX.Y.Z-firmware.bin` | C 应用固件（从 `0x10000` 写入） |
+| `NezhaCyberWifiSec-vX.Y.Z-full-flash.bin` | ESP32-S3 完整刷写镜像（从 `0x0` 写入） |
+| `NezhaCyberWifiSec-vX.Y.Z-android.apk` | Android 10+ 客户端 |
+| `NezhaCyberWifiSec-vX.Y.Z-sha256sums.txt` | SHA-256 校验和 |
+
+```bash
+esptool.py --chip esp32s3 write_flash 0x0 NezhaCyberWifiSec-vX.Y.Z-full-flash.bin
+adb install -r NezhaCyberWifiSec-vX.Y.Z-android.apk
+```
 
 ---
 

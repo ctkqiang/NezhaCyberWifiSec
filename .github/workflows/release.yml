@@ -1,0 +1,196 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的 tag（形如 v1.0.0）；留空使用仓库最新的 v* tag"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: 校验发布 tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: 解析并校验版本 tag
+        id: resolve
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+
+          version="${INPUT_TAG}"
+          if [ -z "${version}" ]; then
+            if [ "${REF_TYPE}" = "tag" ]; then
+              version="${REF_NAME}"
+            else
+              version="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+            fi
+          fi
+
+          if ! printf '%s' "${version}" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::发布 tag 必须形如 vMAJOR.MINOR.PATCH，当前：${version:-（空）}"
+            exit 1
+          fi
+          if ! git rev-parse -q --verify "refs/tags/${version}" >/dev/null; then
+            echo "::error::仓库中不存在 tag：${version}（请先创建并推送 tag）"
+            exit 1
+          fi
+
+          echo "发布版本：${version}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+  host_tests:
+    name: 宿主 C11 自测
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.version }}
+      - name: 编译并运行宿主机自测
+        run: bash scripts/ci/test_host.sh
+
+  build_firmware:
+    name: 构建 C 固件
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.version }}
+
+      - name: 在 ESP-IDF 5.5.4 容器中构建并合并固件
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "${GITHUB_WORKSPACE}:/project" \
+            -w /project \
+            -e "RELEASE_TAG=${RELEASE_TAG}" \
+            espressif/idf:v5.5.4 \
+            bash scripts/ci/build_firmware.sh "${RELEASE_TAG}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: |
+            dist/NezhaCyberWifiSec-${{ needs.validate.outputs.version }}-firmware.bin
+            dist/NezhaCyberWifiSec-${{ needs.validate.outputs.version }}-full-flash.bin
+          if-no-files-found: error
+
+  build_android:
+    name: 构建 Android APK
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.version }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 准备 Android SDK 34
+        run: bash scripts/ci/prepare_android_sdk.sh
+
+      - name: 解码 Android 签名证书
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore" >> "${GITHUB_ENV}"
+
+      - name: 构建 release APK
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.version }}
+        run: bash scripts/ci/build_android.sh "${RELEASE_TAG}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: dist/NezhaCyberWifiSec-${{ needs.validate.outputs.version }}-android.apk
+          if-no-files-found: error
+
+  release:
+    name: 发布 GitHub Release
+    needs:
+      - validate
+      - host_tests
+      - build_firmware
+      - build_android
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.version }}
+
+      - name: 收集构建产物
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 生成 SHA-256 校验和
+        run: bash scripts/ci/checksums.sh "${RELEASE_TAG}" dist
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.validate.outputs.version }}
+          name: 哪吒网络安全 ${{ needs.validate.outputs.version }}
+          generate_release_notes: true
+          body: |
+            ## 哪吒网络安全 ${{ needs.validate.outputs.version }}
+
+            本次发布包含 ESP32-S3 C 固件与 Android 客户端。
+
+            | 文件 | 说明 |
+            | --- | --- |
+            | `NezhaCyberWifiSec-${{ needs.validate.outputs.version }}-full-flash.bin` | ESP32-S3 完整刷写镜像，从 `0x0` 写入 |
+            | `NezhaCyberWifiSec-${{ needs.validate.outputs.version }}-firmware.bin` | 应用固件，从 `0x10000` 写入 |
+            | `NezhaCyberWifiSec-${{ needs.validate.outputs.version }}-android.apk` | Android 10+ 客户端 |
+            | `NezhaCyberWifiSec-${{ needs.validate.outputs.version }}-sha256sums.txt` | SHA-256 校验和 |
+
+            ```bash
+            esptool.py --chip esp32s3 write_flash 0x0 NezhaCyberWifiSec-${{ needs.validate.outputs.version }}-full-flash.bin
+            adb install -r NezhaCyberWifiSec-${{ needs.validate.outputs.version }}-android.apk
+            ```
+
+            截图、功能说明与刷写步骤见 [README](https://github.com/ctkqiang/NezhaCyberWifiSec#readme)。
+          files: dist/*
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
