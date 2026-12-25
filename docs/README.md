@@ -6,7 +6,8 @@
 - `styles.css`：深色视觉系统、响应式布局与标签页样式
 - `app.js`：界面标签切换与命令复制
 - `screenshots/`：已脱敏的界面截图
-- `../assets/`：README logo 与支持区微信捐赠二维码
+- `assets/wechat-donation.png`：支持区微信捐赠二维码
+- 根目录 `../assets/logo.png`：README logo
 
 ## 预览
 
@@ -20,7 +21,9 @@ python3 -m http.server 8000 --directory docs
 
 ## GitLab Pages
 
-默认分支会通过 `.gitlab-ci.yml` 的 `pages` job 调用 `scripts/ci/build_pages.sh`，把 `docs/` 与 `assets/` 构建到 `public/` 并发布为 GitLab Pages：<https://ctkqiang.gitlab.io/nezhacyberwifisec/>。构建时会自动把本地相对链接改写为仓库链接与站点资源路径。
+默认分支会通过 `.gitlab-ci.yml` 的 `pages` job 调用 `scripts/ci/build_pages.sh`，把 `docs/` 与 `assets/` 构建到 `public/` 并发布为 GitLab Pages：<https://ctkqiang.gitlab.io/nezhacyberwifisec/>。
+
+线上展示页（GitHub Pages 自定义域名）：<https://ctkqiang.xin/NezhaCyberWifiSec/>。`docs/assets/` 内已包含展示页所需二维码，因此无论直接发布 `docs/` 还是运行 Pages 构建，图片路径都能正确解析。
 
 ## 支持区
 

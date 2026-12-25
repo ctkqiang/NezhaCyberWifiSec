@@ -198,8 +198,8 @@ NezhaCyberWifiSec/
 ├── include/                 # 公共头文件与项目配置
 ├── tests/                   # 宿主 C11 自测
 ├── app/                     # Android 客户端（Kotlin / Jetpack Compose）
-├── docs/                    # HTML/CSS 界面展示页与脱敏截图
-├── assets/                  # README logo 与捐赠二维码
+├── docs/                    # HTML/CSS 展示页、脱敏截图与捐赠二维码
+├── assets/                  # README logo
 ├── scripts/                 # 构建、刷写与工具脚本
 └── makefile                 # 构建、刷写、测试与安装入口
 ```
@@ -209,6 +209,7 @@ NezhaCyberWifiSec/
 ## 文档
 
 - [界面展示页](docs/index.html)：三种界面、能力、结构与快速开始；打开 HTML 即可预览，或 `python3 -m http.server 8000 --directory docs`。
+- 在线展示页：<https://ctkqiang.xin/NezhaCyberWifiSec/>
 - GitLab Pages：默认分支的 `pages` job 会把展示页发布到 <https://ctkqiang.gitlab.io/nezhacyberwifisec/>。
 - [Android 客户端说明](app/README.md)：功能、系统无线接入流程、构建方式与代码结构。
 
@@ -257,11 +258,11 @@ adb install -r NezhaCyberWifiSec-vX.Y.Z-android.apk
 <br/>
 
 <strong>微信扫码捐赠</strong><br/><br/>
-<img src="assets/wechat-donation.png" alt="微信扫码捐赠" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" />
+<img src="docs/assets/wechat-donation.png" alt="微信扫码捐赠" width="240" style="border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" />
 
 <br/>
 <br/>
 
-<sub>© 哪吒网络安全 · 仅限已授权目标使用</sub>
+<sub>© 2027 哪吒网络安全 · 仅限已授权目标使用</sub>
 
 </div>
