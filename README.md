@@ -209,6 +209,7 @@ NezhaCyberWifiSec/
 ## 文档
 
 - [界面展示页](docs/index.html)：三种界面、能力、结构与快速开始；打开 HTML 即可预览，或 `python3 -m http.server 8000 --directory docs`。
+- GitLab Pages：默认分支的 `pages` job 会把展示页发布到 <https://ctkqiang.gitlab.io/nezhacyberwifisec/>。
 - [Android 客户端说明](app/README.md)：功能、系统无线接入流程、构建方式与代码结构。
 
 ---
@@ -220,7 +221,7 @@ NezhaCyberWifiSec/
 | 平台 | 配置 | 发布结果 |
 |---|---|---|
 | GitHub Actions | [`.github/workflows/release.yml`](.github/workflows/release.yml) | GitHub Release |
-| GitLab CI/CD | [`.gitlab-ci.yml`](.gitlab-ci.yml) | GitLab Release |
+| GitLab CI/CD | [`.gitlab-ci.yml`](.gitlab-ci.yml) | GitLab Release · GitLab Pages |
 
 ```bash
 git tag v1.0.0

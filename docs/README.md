@@ -18,6 +18,10 @@ python3 -m http.server 8000 --directory docs
 
 然后访问 `http://localhost:8000/`。
 
+## GitLab Pages
+
+默认分支会通过 `.gitlab-ci.yml` 的 `pages` job 调用 `scripts/ci/build_pages.sh`，把 `docs/` 与 `assets/` 构建到 `public/` 并发布为 GitLab Pages：<https://ctkqiang.gitlab.io/nezhacyberwifisec/>。构建时会自动把本地相对链接改写为仓库链接与站点资源路径。
+
 ## 支持区
 
 页面底部展示微信捐赠二维码；README 顶部使用 `assets/logo.png`，支持块与 README 使用同一张二维码。

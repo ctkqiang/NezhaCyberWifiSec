@@ -1,5 +1,6 @@
 # 哪吒网络安全 CI/CD
 # - MR / 默认分支：运行宿主 C11 自测。
+# - 默认分支：将 docs 展示页发布到 GitLab Pages。
 # - vMAJOR.MINOR.PATCH tag：构建 ESP32-S3 C 固件与 Android APK，
 #   上传产物，并创建带下载链接的 GitLab Release。
 
@@ -14,6 +15,7 @@ stages:
   - build
   - package
   - release
+  - deploy
 
 default:
   interruptible: true
@@ -129,3 +131,15 @@ release:
         - name: "SHA-256 校验和 · NezhaCyberWifiSec-${CI_COMMIT_TAG}-sha256sums.txt"
           url: "${CI_PROJECT_URL}/-/jobs/artifacts/${CI_COMMIT_TAG}/raw/dist/NezhaCyberWifiSec-${CI_COMMIT_TAG}-sha256sums.txt?job=checksums"
           link_type: other
+
+pages:
+  stage: deploy
+  image: ubuntu:24.04
+  pages: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - bash scripts/ci/build_pages.sh
+  artifacts:
+    paths:
+      - public
