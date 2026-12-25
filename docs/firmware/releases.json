@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "repository": "ctkqiang/NezhaCyberWifiSec",
+  "generatedAt": "2026-12-25T16:54:27Z",
+  "releases": [
+    {
+      "tag": "v1.0.0",
+      "name": "哪吒网络安全 v1.0.0",
+      "publishedAt": "2026-12-25T16:20:28Z",
+      "htmlUrl": "https://github.com/ctkqiang/NezhaCyberWifiSec/releases/tag/v1.0.0",
+      "filename": "NezhaCyberWifiSec-v1.0.0-full-flash.bin",
+      "path": "firmware/v1.0.0/NezhaCyberWifiSec-v1.0.0-full-flash.bin",
+      "checksumFilename": "NezhaCyberWifiSec-v1.0.0-sha256sums.txt",
+      "checksumPath": "firmware/v1.0.0/NezhaCyberWifiSec-v1.0.0-sha256sums.txt",
+      "size": 1185248,
+      "sha256": "97877fc25430ebb1d1b462d9addd1893a7a66460a59b9197828b165e207b2af1"
+    }
+  ]
+}

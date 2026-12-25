@@ -205,7 +205,11 @@ jobs:
           mkdir -p "${mirror_dir}"
           cp "dist/NezhaCyberWifiSec-${RELEASE_TAG}-full-flash.bin" "${mirror_dir}/"
           cp "dist/NezhaCyberWifiSec-${RELEASE_TAG}-sha256sums.txt" "${mirror_dir}/"
-          git add -f "${mirror_dir}"
+          python3 scripts/ci/update_firmware_manifest.py \
+            --tag "${RELEASE_TAG}" \
+            --dir "${mirror_dir}" \
+            --name "哪吒网络安全 ${RELEASE_TAG}"
+          git add -f "${mirror_dir}" docs/firmware/releases.json
           if git diff --cached --quiet; then
             echo "固件镜像已存在：${mirror_dir}"
             exit 0

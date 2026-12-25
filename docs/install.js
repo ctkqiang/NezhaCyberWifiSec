@@ -364,7 +364,62 @@ function uniqueCandidates(candidates) {
   });
 }
 
+function manifestReleaseToGitHubRelease(entry) {
+  const tag = String(entry.tag || "");
+  const filename = String(entry.filename || "");
+  if (!tag || !filename || !semanticVersionPattern.test(tag)) {
+    return null;
+  }
+  const sha256 = /^[a-f0-9]{64}$/i.test(entry.sha256 || "") ? entry.sha256.toLowerCase() : null;
+  return {
+    source: "github",
+    tag,
+    name: entry.name || tag,
+    publishedAt: entry.publishedAt || "",
+    htmlUrl: entry.htmlUrl || `${githubReleasesUrl}/tag/${encodeURIComponent(tag)}`,
+    fullFlash: {
+      name: filename,
+      browser_download_url: `https://github.com/${githubRepository}/releases/download/${tag}/${filename}`,
+      digest: sha256 ? `sha256:${sha256}` : null,
+    },
+    checksumAsset: null,
+    checksumName: entry.checksumFilename || `NezhaCyberWifiSec-${tag}-sha256sums.txt`,
+    digest: sha256,
+  };
+}
+
+async function fetchGitHubManifestReleases() {
+  const manifestUrls = uniqueCandidates([
+    { url: new URL("firmware/releases.json", document.baseURI).href },
+    { url: `${githubPagesMirrorBase}/releases.json` },
+  ]);
+  for (const candidate of manifestUrls) {
+    try {
+      const response = await fetch(candidate.url, { cache: "no-store" });
+      if (!response.ok) {
+        continue;
+      }
+      const payload = await response.json();
+      const entries = Array.isArray(payload?.releases) ? payload.releases : [];
+      const releases = entries
+        .map((entry) => manifestReleaseToGitHubRelease(entry))
+        .filter((release) => release && release.tag && release.fullFlash);
+      if (releases.length > 0) {
+        log(`已读取 GitHub Release 清单：${releases.length} 个版本`, "muted");
+        return releases;
+      }
+    } catch (error) {
+      log(`GitHub Release 清单不可用：${candidate.url}`, "muted");
+    }
+  }
+  return [];
+}
+
 async function fetchGitHubReleases() {
+  const manifestReleases = await fetchGitHubManifestReleases();
+  if (manifestReleases.length > 0) {
+    return manifestReleases;
+  }
   const response = await fetch(githubReleasesApi, {
     headers: { Accept: "application/vnd.github+json" },
     cache: "no-store",
