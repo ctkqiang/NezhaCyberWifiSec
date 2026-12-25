@@ -9,23 +9,23 @@ int nz_test_failures = 0;
 const nz_lab_profile_t nz_test_profiles[2] = {
     {
         .profile_id = "lab-a",
-        .bssid = NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x01),
+        .bssid = NZ_MAC_ADDRESS_STATIC_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x01),
         .channel = 6,
         .station_count = 2,
         .stations =
             {
-                NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x11),
-                NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x12),
+                NZ_MAC_ADDRESS_STATIC_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x11),
+                NZ_MAC_ADDRESS_STATIC_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x12),
             },
     },
     {
         .profile_id = "lab-b",
-        .bssid = NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x02),
+        .bssid = NZ_MAC_ADDRESS_STATIC_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x02),
         .channel = 11,
         .station_count = 1,
         .stations =
             {
-                NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x21),
+                NZ_MAC_ADDRESS_STATIC_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x21),
             },
     },
 };

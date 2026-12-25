@@ -30,7 +30,7 @@ static void test_profile_validation(void) {
     nz_lab_profile_t duplicate_profiles[2];
     nz_lab_t lab;
     static const nz_mac_address_t unlisted =
-        NZ_MAC_ADDRESS_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x99);
+        NZ_MAC_ADDRESS_STATIC_INITIALIZER(0x02, 0x00, 0x00, 0x00, 0x00, 0x99);
 
     NZ_CHECK_EQ_INT(nz_lab_validate_profiles(nz_test_profiles, 2), NZ_OK);
     NZ_CHECK_EQ_INT(nz_lab_validate_profiles(NULL, 0), NZ_OK);
