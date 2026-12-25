@@ -30,6 +30,21 @@ IDF_ROM_ELFS_DIR ?= $(HOME)/.platformio/packages/tool-esp-rom-elfs
 IDF_ESPTOOL_DIR  ?= $(HOME)/.platformio/packages/tool-esptoolpy
 IDF_PENV_SITE    ?= $(HOME)/.platformio/penv/lib/python3.13/site-packages
 
+# Android 客户端构建、自动安装与清理（可通过环境变量覆盖）
+ANDROID_DIR            ?= app
+ANDROID_MODULE         ?= app
+ANDROID_SDK_ROOT       ?= $(if $(ANDROID_HOME),$(ANDROID_HOME),$(HOME)/Library/Android/sdk)
+ANDROID_ADB            ?= $(shell command -v adb 2>/dev/null || echo "$(ANDROID_SDK_ROOT)/platform-tools/adb")
+ANDROID_JAVA_HOME      ?= $(shell if [ -x /usr/libexec/java_home ]; then /usr/libexec/java_home -v 20 2>/dev/null; else echo "$$JAVA_HOME"; fi)
+ANDROID_GRADLEW        ?= $(CURDIR)/$(ANDROID_DIR)/gradlew
+ANDROID_APK            ?= $(ANDROID_DIR)/$(ANDROID_MODULE)/build/outputs/apk/debug/app-debug.apk
+ANDROID_PACKAGE        ?= xin.ctkqiang.cyber.console
+ANDROID_ACTIVITY       ?= .MainActivity
+ANDROID_GRADLE_FLAGS   ?= --no-daemon --console=plain
+ANDROID_SERIAL         ?=
+ANDROID_LAUNCH         ?= 1
+ANDROID_CLEAN_DIRS     := $(ANDROID_DIR)/.gradle $(ANDROID_DIR)/.kotlin $(ANDROID_DIR)/build $(ANDROID_DIR)/$(ANDROID_MODULE)/build $(ANDROID_DIR)/.gradle-user-home .gradle .kotlin
+
 IDF_ENV := IDF_PATH="$(IDF_PATH)" \
            ESP_ROM_ELF_DIR="$(IDF_ROM_ELFS_DIR)" \
            PYTHONPATH="$(IDF_ESPTOOL_DIR):$(IDF_PENV_SITE)" \
@@ -50,7 +65,7 @@ IDF_CONFIGURE := env $(IDF_ENV) $(CMAKE) -G Ninja -B "$(IDF_BUILD_DIR)" \
 IDF_BUILD := env $(IDF_ENV) $(CMAKE) --build "$(IDF_BUILD_DIR)"
 DETECT_PORT := env $(IDF_ENV) "$(IDF_PYTHON)" scripts/detect_port.py
 
-.PHONY: all configure build flash upload monitor flash-monitor hot-restart compiledb hooks host test install format clean distclean help
+.PHONY: all configure build flash upload monitor flash-monitor hot-restart compiledb hooks host test install install-android format clean distclean help
 
 all: build
 	@$(PROGRESS) step 100 "全部目标完成"
@@ -218,20 +233,66 @@ install:
 		$(CMAKE) --install build/release --prefix "$(PREFIX)"
 	@$(PROGRESS) step 100 "宿主机发布版程序安装完成"
 
+install-android:
+	@$(PROGRESS) step 0 "开始构建并安装 Android 客户端"
+	@$(PROGRESS) step 10 "检查 Android SDK、ADB 与 JDK"
+	@if [ ! -x "$(ANDROID_GRADLEW)" ]; then \
+		$(PROGRESS) fail 10 "未找到 Gradle Wrapper：$(ANDROID_GRADLEW)"; \
+		exit 1; \
+	fi
+	@if [ ! -x "$(ANDROID_ADB)" ]; then \
+		$(PROGRESS) fail 10 "未找到 adb：$(ANDROID_ADB)"; \
+		exit 1; \
+	fi
+	@if [ -z "$(ANDROID_JAVA_HOME)" ] || [ ! -x "$(ANDROID_JAVA_HOME)/bin/java" ]; then \
+		$(PROGRESS) fail 10 "未找到兼容的 JDK；请设置 ANDROID_JAVA_HOME"; \
+		exit 1; \
+	fi
+	@$(PROGRESS) run 25 "正在构建 Android 调试包" "$(LOG_DIR)/android-build.log" -- \
+		env JAVA_HOME="$(ANDROID_JAVA_HOME)" ANDROID_HOME="$(ANDROID_SDK_ROOT)" ANDROID_SDK_ROOT="$(ANDROID_SDK_ROOT)" \
+		"$(ANDROID_GRADLEW)" -p "$(ANDROID_DIR)" :$(ANDROID_MODULE):assembleDebug $(ANDROID_GRADLE_FLAGS)
+	@$(PROGRESS) step 50 "Android 调试包构建完成"
+	@if [ ! -f "$(ANDROID_APK)" ]; then \
+		$(PROGRESS) fail 50 "未找到 Android 构建产物：$(ANDROID_APK)"; \
+		exit 1; \
+	fi
+	@set -e; serial="$(ANDROID_SERIAL)"; \
+	if [ -z "$$serial" ]; then \
+		$(PROGRESS) step 55 "正在自动探测 adb 设备"; \
+		if ! serial="$$(python3 scripts/detect_android_device.py "$(ANDROID_ADB)")"; then \
+			$(PROGRESS) fail 55 "未找到可用的 Android 设备；连接并授权 USB 调试后重试"; \
+			exit 1; \
+		fi; \
+		$(PROGRESS) step 60 "已自动检测到 Android 设备：$$serial"; \
+	else \
+		$(PROGRESS) step 60 "使用指定 Android 设备：$$serial"; \
+	fi; \
+	$(PROGRESS) run 70 "正在安装 Android 调试包" "$(LOG_DIR)/android-install.log" -- \
+		"$(ANDROID_ADB)" -s "$$serial" install -r "$(ANDROID_APK)"; \
+	$(PROGRESS) step 85 "Android 调试包安装完成"; \
+	if [ "$(ANDROID_LAUNCH)" = "1" ]; then \
+		$(PROGRESS) step 90 "正在启动 Android 客户端"; \
+		$(PROGRESS) run 92 "正在打开应用界面" "$(LOG_DIR)/android-launch.log" -- \
+			"$(ANDROID_ADB)" -s "$$serial" shell am start -n "$(ANDROID_PACKAGE)/$(ANDROID_ACTIVITY)"; \
+	else \
+		$(PROGRESS) step 90 "已跳过自动启动（ANDROID_LAUNCH=0）"; \
+	fi
+	@$(PROGRESS) step 100 "Android 客户端构建与安装流程完成"
+
 clean:
-	@$(PROGRESS) step 0 "开始清理构建产物"
-	@$(PROGRESS) step 25 "正在删除 ESP-IDF 构建目录：$(IDF_BUILD_DIR)"
-	@rm -rf "$(IDF_BUILD_DIR)"
-	@$(PROGRESS) step 55 "正在删除宿主机 debug 与 release 构建目录"
-	@rm -rf build/debug build/release
-	@$(PROGRESS) step 70 "正在删除宿主机构建日志"
-	@rm -rf "$(LOG_DIR)"
-	@$(PROGRESS) step 100 "构建产物清理完成"
+	@$(PROGRESS) step 0 "开始清理全部构建产物与缓存"
+	@$(PROGRESS) step 25 "正在删除固件、宿主机构建目录与日志"
+	@rm -rf build "$(IDF_BUILD_DIR)" "$(LOG_DIR)"
+	@$(PROGRESS) step 55 "正在删除 Android 构建目录与 Gradle/Kotlin 缓存"
+	@rm -rf $(ANDROID_CLEAN_DIRS)
+	@$(PROGRESS) step 80 "正在删除编译数据库"
+	@rm -f compile_commands.json
+	@$(PROGRESS) step 100 "全部构建产物与缓存清理完成"
 
 distclean:
 	@$(PROGRESS) step 0 "开始彻底清理全部构建产物"
-	@$(PROGRESS) step 30 "正在删除 build 目录与构建日志"
-	@rm -rf build
+	@$(PROGRESS) step 30 "正在删除 build、固件与 Android 构建缓存"
+	@rm -rf build "$(IDF_BUILD_DIR)" "$(LOG_DIR)" $(ANDROID_CLEAN_DIRS)
 	@$(PROGRESS) step 60 "正在删除 sdkconfig 与编译数据库"
 	@rm -rf sdkconfig sdkconfig.old compile_commands.json
 	@$(PROGRESS) step 100 "彻底清理完成"
@@ -259,17 +320,19 @@ help:
 	@echo "  make test           编译并运行宿主机纯 C 测试程序"
 	@echo "  make format         按 .clang-format 统一全部 C/H 源码排版"
 	@echo "  make install        构建 release 版并安装至 PREFIX（默认 $(PREFIX)）"
-	@echo "  make clean          清理构建输出目录"
-	@echo "  make distclean      彻底清理构建目录、sdkconfig 与编译数据库"
+	@echo "  make install-android 构建 Android 客户端，自动探测 adb 设备，安装并启动"
+	@echo "  make clean          清理固件、宿主机与 Android 的构建产物和项目级缓存"
+	@echo "  make distclean      在 clean 之上再删除 sdkconfig"
 	@echo "  make help           显示本帮助"
 	@echo ""
 	@echo "构建示例:"
-	@echo "  make flash              默认构建并烧录：Wi-Fi 门户 + 主动 Deauth"
+	@echo "  make flash              默认构建并烧录：无线门户 + 主动反认证"
 	@echo "  make build             仅编译不烧录：LAB_ENABLE=1 ACTIVE_TX=1 RAW_DEAUTH=1 为默认值"
 	@echo "  make build RAW_DEAUTH=0 构建可扫描/选目标但不发送的只读门户"
 	@echo "  make build LAB_ENABLE=0 关闭射频与门户，仅保留旧串口控制外壳"
-	@echo "  Wi-Fi 门户：SSID NezhaCyber（开放），浏览器访问 http://192.168.4.1"
+	@echo "  无线门户：网络名称 NezhaCyber（开放），浏览器访问 http://192.168.4.1"
 	@echo "  make hot-restart   无线调试：已连接 NezhaCyber 时重启设备"
+	@echo "  make install-android 构建并安装 Android 终端（自动选择在线 adb 设备）"
 	@echo ""
 	@echo "进度输出:"
 	@echo "  所有目标都显示彩色中文进度：[百分比 / 100%] [当前动作]"
@@ -285,7 +348,14 @@ help:
 	@echo "  make monitor 同步写入 $(LOG_DIR)/monitor-时间戳.log"
 	@echo "  $(LOG_DIR)/monitor-latest.log 指向最近一次会话"
 	@echo ""
+	@echo "Android 自动安装:"
+	@echo "  make install-android 自动构建 APK，探测在线 adb 设备，安装并启动应用"
+	@echo "  仅连接一台在线设备时自动选择；多台设备请设置 ANDROID_SERIAL=<序列号>"
+	@echo "  默认通过 java_home 选择 JDK 20；可用 ANDROID_JAVA_HOME=<JDK目录> 覆盖"
+	@echo "  ANDROID_LAUNCH=0 可跳过自动启动"
+	@echo ""
 	@echo "可覆盖参数:"
 	@echo "  TARGET=$(TARGET)  PORT=<串口设备，留空自动探测>  PORTAL_URL=$(PORTAL_URL)  BAUD=$(BAUD)  PRESET=debug|release  PREFIX=$(PREFIX)"
 	@echo "  LAB_ENABLE=0|1  ACTIVE_TX=0|1  RAW_DEAUTH=0|1  IDF_BUILD_DIR=$(IDF_BUILD_DIR)"
+	@echo "  ANDROID_SERIAL=<adb 序列号>  ANDROID_JAVA_HOME=<JDK 目录>  ANDROID_LAUNCH=0|1"
 	@$(PROGRESS) step 100 "帮助显示完成"

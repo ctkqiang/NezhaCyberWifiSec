@@ -49,6 +49,16 @@ make flash PORT=/dev/cu.usbmodemXXXX
 
 ### 3. 安装 Android 客户端
 
+在仓库根目录执行：
+
+```bash
+make install-android
+```
+
+该目标会自动构建 Android 调试包，探测一台在线的 adb 设备，安装并启动应用。只连接一台设备时会自动选择；如果有多台设备，使用 `ANDROID_SERIAL=<序列号>` 指定。默认会自动选择兼容的 JDK，也可以用 `ANDROID_JAVA_HOME=<JDK目录>` 覆盖；设置 `ANDROID_LAUNCH=0` 可跳过自动启动。
+
+也可以手动执行 Gradle 构建与安装：
+
 ```bash
 cd app
 ./gradlew :app:assembleDebug
@@ -67,10 +77,14 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | `make flash` | 构建并烧录固件 |
 | `make monitor` | 串口监视器，输出同时写入日志文件 |
 | `make hot-restart` | 电脑已连接 `NezhaCyber` 时，通过设备接口热重启 |
+| `make install-android` | 构建 Android 调试包，自动探测 adb 设备并安装、启动 |
 | `make test` | 运行宿主机 C11 自测 |
 | `make format` | 按 `.clang-format` 格式化 C/H 源码 |
+| `make clean` | 清理固件、宿主机与 Android 的构建产物与项目级缓存 |
 
 固件默认开关为 `LAB_ENABLE=1`、`ACTIVE_TX=1`、`RAW_DEAUTH=1`。可以在构建时覆盖，例如 `make build RAW_DEAUTH=0` 只保留扫描与选择能力。默认构建会调用 `scripts/patch_raw_backend.sh` 处理本机 IDF 的 `libnet80211.a`（原文件备份为 `.orig`），并链接 `platform/esp32s3_raw_frame_override.c` 以发送原始反认证帧；脚本也支持 `--revert` 恢复备份。
+
+`make clean` 会删除固件与宿主机 `build/`、日志、`compile_commands.json`，以及 Android 的 `app/.gradle`、`app/.kotlin`、`app/build`、`app/app/build` 等项目级缓存和产物；`make distclean` 还会额外删除 `sdkconfig`。已安装到手机上的应用不会被移除。
 
 热点名称、信道与状态灯参数在 `include/nz_config.h` 中配置：
 

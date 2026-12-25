@@ -19,6 +19,16 @@ NezhaCyber 无线终端是 **NezhaCyberWifiSec** 项目的原生 Android 客户�
 
 需要 Android 10 及以上设备，并已烧录 NezhaCyberWifiSec 固件。
 
+在仓库根目录可以直接执行：
+
+```bash
+make install-android
+```
+
+该目标会构建调试包、自动探测一台在线的 adb 设备、安装并启动应用。多台设备时请附上 `ANDROID_SERIAL=<序列号>`，`ANDROID_LAUNCH=0` 可跳过自动启动。
+
+也可以手动构建：
+
 ```bash
 cd app
 ./gradlew :app:assembleDebug
